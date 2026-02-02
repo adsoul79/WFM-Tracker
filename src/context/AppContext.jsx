@@ -1,0 +1,403 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import dayjs from 'dayjs';
+import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
+import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
+
+dayjs.extend(isSameOrAfter);
+dayjs.extend(isSameOrBefore);
+
+const AppContext = createContext();
+export const useAppContext = () => useContext(AppContext);
+
+export const AppProvider = ({ children }) => {
+    const [isLoading, setIsLoading] = useState(true);
+    const [employees, setEmployees] = useState([]);
+    const [leaveRecords, setLeaveRecords] = useState([]);
+    const [leaveTypes, setLeaveTypes] = useState([]);
+    const [publicHolidays, setPublicHolidays] = useState([]);
+    const [isAdminMode, setIsAdminMode] = useState(() => {
+        try {
+            const saved = localStorage.getItem('currentUser');
+            const user = saved ? JSON.parse(saved) : null;
+            return user?.role === 'Admin';
+        } catch {
+            return false;
+        }
+    });
+    const [adminPassword, setAdminPassword] = useState('admin123');
+
+    const [isMasterAuthenticated, setIsMasterAuthenticated] = useState(
+        () => localStorage.getItem('isMasterAuthenticated') === 'true'
+    );
+
+    const masterPassword = 'tawasol2026';
+
+    /* ---------------- USERS ---------------- */
+
+    const initialUsers = [
+        { id: '1', username: 'Zayed', password: '2454', name: 'Zayed Al Jeaidi', role: 'Admin', mustChangePassword: false },
+        { id: '2', username: 'Fatima', password: '2454', name: 'Fatima Al S', role: 'Admin', mustChangePassword: false }
+    ];
+
+    const [users, setUsers] = useState(() => {
+        try {
+            const saved = localStorage.getItem('app_users');
+            if (!saved) return initialUsers;
+            const parsed = JSON.parse(saved);
+            return Array.isArray(parsed) ? parsed : initialUsers;
+        } catch {
+            return initialUsers;
+        }
+    });
+
+    useEffect(() => {
+        if (!users) return;
+        localStorage.setItem('app_users', JSON.stringify(users));
+    }, [users]);
+
+    const [currentUser, setCurrentUser] = useState(() => {
+        try {
+            const saved = localStorage.getItem('currentUser');
+            return saved ? JSON.parse(saved) : null;
+        } catch {
+            return null;
+        }
+    });
+
+    /* ---------------- DEFAULT DATA ---------------- */
+
+    const defaultEmployees = [
+        { id: 1, name: 'Zayed Al Jeaidi', role: 'Admin', entitlement: 33, used: 0, type: 'Full-Time', workPattern: '5-day', joinDate: '2026-01-15', status: 'Active' }
+    ];
+
+    const defaultLeaveTypes = [
+        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true },
+        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false },
+        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false }
+    ];
+
+    const defaultHolidays = [
+        { id: 1, name: 'New Year', startDate: '2026-01-01', endDate: '2026-01-01' }
+    ];
+
+    /* ---------------- LOAD INITIAL DATA ---------------- */
+
+    const loadFromLocalStorage = () => {
+        try {
+            const emp = localStorage.getItem('employees');
+            const records = localStorage.getItem('leaveRecords');
+            const types = localStorage.getItem('leaveTypes');
+            const holidays = localStorage.getItem('publicHolidays');
+
+            setEmployees(Array.isArray(JSON.parse(emp)) ? JSON.parse(emp) : defaultEmployees);
+            setLeaveRecords(Array.isArray(JSON.parse(records)) ? JSON.parse(records) : []);
+            setLeaveTypes(Array.isArray(JSON.parse(types)) ? JSON.parse(types) : defaultLeaveTypes);
+            setPublicHolidays(Array.isArray(JSON.parse(holidays)) ? JSON.parse(holidays) : defaultHolidays);
+            setAdminPassword(localStorage.getItem('adminPassword') || 'admin123');
+        } catch (e) {
+            console.error('Error loading from local storage:', e);
+            setEmployees(defaultEmployees);
+            setLeaveRecords([]);
+            setLeaveTypes(defaultLeaveTypes);
+            setPublicHolidays(defaultHolidays);
+        }
+    };
+
+    useEffect(() => {
+        const load = async () => {
+            try {
+                if (import.meta.env.DEV) {
+                    loadFromLocalStorage();
+                    return;
+                }
+
+                const res = await fetch('/api/storage');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && typeof data === 'object') {
+                        setEmployees(Array.isArray(data.employees) ? data.employees : defaultEmployees);
+                        setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
+                        setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
+                        setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
+                        setAdminPassword(data.adminPassword || 'admin123');
+                    } else {
+                        loadFromLocalStorage();
+                    }
+                } else {
+                    loadFromLocalStorage();
+                }
+            } catch {
+                loadFromLocalStorage();
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        load();
+    }, []);
+
+    /* ---------------- SYNC TO KV ---------------- */
+
+    // Auto-calculate used days for employees
+    useEffect(() => {
+        if (isLoading || !Array.isArray(employees) || employees.length === 0) return;
+
+        let changed = false;
+        const updatedEmployees = employees.map(emp => {
+            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
+            const totalUsed = empLeaves.reduce((sum, leave) => {
+                const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
+                if (leaveType?.isDeductible === false) return sum;
+                return sum + calculateUsedDays(leave.startDate, leave.endDate);
+            }, 0);
+
+            if (emp.used !== totalUsed) {
+                changed = true;
+                return { ...emp, used: totalUsed };
+            }
+            return emp;
+        });
+
+        if (changed) {
+            setEmployees(updatedEmployees);
+        }
+    }, [leaveRecords, leaveTypes, publicHolidays, isLoading]);
+
+    useEffect(() => {
+        if (isLoading || import.meta.env.DEV) return;
+
+        localStorage.setItem('employees', JSON.stringify(employees));
+        localStorage.setItem('leaveRecords', JSON.stringify(leaveRecords));
+        localStorage.setItem('leaveTypes', JSON.stringify(leaveTypes));
+        localStorage.setItem('publicHolidays', JSON.stringify(publicHolidays));
+        localStorage.setItem('adminPassword', adminPassword);
+
+        fetch('/api/storage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                employees,
+                leaveRecords,
+                leaveTypes,
+                publicHolidays,
+                adminPassword
+            })
+        }).catch(() => { });
+    }, [employees, leaveRecords, leaveTypes, publicHolidays, adminPassword, isLoading]);
+
+    /* ---------------- HELPERS ---------------- */
+
+    const isHoliday = (date) => {
+        if (!date || !Array.isArray(publicHolidays)) return false;
+        const d = dayjs(date);
+        if (!d.isValid()) return false;
+        return publicHolidays.some(h => {
+            if (!h.startDate || !h.endDate) return false;
+            const start = dayjs(h.startDate);
+            const end = dayjs(h.endDate);
+            return d.isSameOrAfter(start, 'day') && d.isSameOrBefore(end, 'day');
+        });
+    };
+
+    const calculateUsedDays = (startDate, endDate) => {
+        let count = 0;
+        let current = dayjs(startDate);
+        const end = dayjs(endDate);
+
+        while (current.isSameOrBefore(end, 'day')) {
+            // Check if not weekend AND not a public holiday
+            if (![0, 6].includes(current.day()) && !isHoliday(current)) {
+                count++;
+            }
+            current = current.add(1, 'day');
+        }
+        return count;
+    };
+
+    const checkLeaveOverlap = (employeeId, startDate, endDate) => {
+        if (!Array.isArray(leaveRecords)) return false;
+        const start = dayjs(startDate);
+        const end = dayjs(endDate);
+        if (!start.isValid() || !end.isValid()) return false;
+        return leaveRecords.some(l => {
+            if (l.employeeId !== employeeId) return false;
+            const lStart = dayjs(l.startDate);
+            const lEnd = dayjs(l.endDate);
+            if (!lStart.isValid() || !lEnd.isValid()) return false;
+            return (start.isSameOrBefore(lEnd) && end.isSameOrAfter(lStart));
+        });
+    };
+
+    /* ---------------- CRUD ---------------- */
+
+    const addEmployee = (name, entitlement, type, workPattern, joinDate, status) => {
+        setEmployees([...employees, {
+            id: Date.now(),
+            name,
+            entitlement: parseInt(entitlement),
+            used: 0,
+            type: type || 'Full-Time',
+            workPattern: workPattern || '5-day',
+            joinDate: joinDate || dayjs().format('YYYY-MM-DD'),
+            status: status || 'Active',
+            role: 'Employee'
+        }]);
+    };
+
+    const updateEmployee = (id, data) => {
+        setEmployees(employees.map(e => e.id === id ? { ...e, ...data } : e));
+    };
+
+    const removeEmployee = (id) => {
+        setEmployees(employees.filter(e => e.id !== id));
+        setLeaveRecords(leaveRecords.filter(l => l.employeeId !== id));
+    };
+
+    const addLeave = (employeeId, type, startDate, endDate) => {
+        const days = calculateUsedDays(startDate, endDate);
+        setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate }]);
+
+        const leaveType = leaveTypes.find(t => t.code === type);
+        if (leaveType?.isDeductible !== false) {
+            setEmployees(employees.map(e =>
+                e.id === employeeId ? { ...e, used: (e.used || 0) + days } : e
+            ));
+        }
+    };
+
+    const updateLeave = (id, data) => {
+        setLeaveRecords(leaveRecords.map(l => l.id === id ? { ...l, ...data } : l));
+        // Note: Full recalculation of 'used' days would happen in useEffect or on-demand
+    };
+
+    const removeLeave = (id) => {
+        const leave = leaveRecords.find(l => l.id === id);
+        if (leave) {
+            const days = calculateUsedDays(leave.startDate, leave.endDate);
+            const leaveType = leaveTypes.find(t => t.code === leave.type);
+
+            if (leaveType?.isDeductible !== false) {
+                setEmployees(employees.map(e =>
+                    e.id === leave.employeeId ? { ...e, used: Math.max(0, (e.used || 0) - days) } : e
+                ));
+            }
+        }
+        setLeaveRecords(leaveRecords.filter(l => l.id !== id));
+    };
+
+    const addHoliday = (name, startDate, endDate) => {
+        setPublicHolidays([...publicHolidays, { id: Date.now(), name, startDate, endDate }]);
+    };
+
+    const updateHoliday = (id, data) => {
+        setPublicHolidays(publicHolidays.map(h => h.id === id ? { ...h, ...data } : h));
+    };
+
+    const removeHoliday = (id) => {
+        setPublicHolidays(publicHolidays.filter(h => h.id !== id));
+    };
+
+    const addLeaveType = (name, code, color, isPaid, isDeductible = true) => {
+        setLeaveTypes([...leaveTypes, { id: Date.now(), name, code, color, isPaid, isDeductible }]);
+    };
+
+    const updateLeaveType = (id, data) => {
+        setLeaveTypes(leaveTypes.map(t => t.id === id ? { ...t, ...data } : t));
+    };
+
+    const removeLeaveType = (id) => {
+        setLeaveTypes(leaveTypes.filter(t => t.id !== id));
+    };
+
+    /* ---------------- AUTH ---------------- */
+
+    const verifyAdminPassword = (password) => password === adminPassword;
+
+    const addUser = (userData) => {
+        setUsers([...users, { ...userData, id: Date.now().toString() }]);
+    };
+
+    const updateUser = (id, userData) => {
+        setUsers(users.map(u => u.id === id ? { ...u, ...userData } : u));
+    };
+
+    const deleteUser = (id) => {
+        if (users.length <= 1) {
+            alert("Cannot delete the last user.");
+            return;
+        }
+        setUsers(users.filter(u => u.id !== id));
+    };
+
+    const changePassword = (userId, newPassword) => {
+        const updatedUsers = users.map(u => u.id === userId ? { ...u, password: newPassword, mustChangePassword: false } : u);
+        setUsers(updatedUsers);
+
+        if (currentUser && currentUser.id === userId) {
+            const updatedUser = { ...currentUser, password: newPassword, mustChangePassword: false };
+            setCurrentUser(updatedUser);
+            localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+        }
+    };
+
+    const login = (username, password) => {
+        const user = users.find(u => u.username === username && u.password === password);
+        if (!user) return { success: false, message: 'Invalid username or password' };
+
+        setCurrentUser(user);
+        setIsMasterAuthenticated(true);
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        localStorage.setItem('isMasterAuthenticated', 'true');
+        setIsAdminMode(user.role === 'Admin');
+        return { success: true };
+    };
+
+    const logout = () => {
+        setCurrentUser(null);
+        setIsMasterAuthenticated(false);
+        setIsAdminMode(false);
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('isMasterAuthenticated');
+    };
+
+    return (
+        <AppContext.Provider value={{
+            isLoading,
+            employees,
+            setEmployees,
+            leaveRecords,
+            setLeaveRecords,
+            leaveTypes,
+            publicHolidays,
+            addEmployee,
+            updateEmployee,
+            removeEmployee,
+            addLeave,
+            updateLeave,
+            removeLeave,
+            addHoliday,
+            updateHoliday,
+            removeHoliday,
+            addLeaveType,
+            updateLeaveType,
+            removeLeaveType,
+            calculateUsedDays,
+            checkLeaveOverlap,
+            isHoliday,
+            verifyAdminPassword,
+            users,
+            addUser,
+            updateUser,
+            deleteUser,
+            changePassword,
+            login,
+            logout,
+            currentUser,
+            isAdminMode,
+            setIsAdminMode,
+            isMasterAuthenticated
+        }}>
+            {children}
+        </AppContext.Provider>
+    );
+};

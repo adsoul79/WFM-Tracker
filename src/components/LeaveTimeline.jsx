@@ -1,0 +1,188 @@
+import React, { useState, useMemo } from 'react';
+import { Box, Typography, Paper, Grid, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
+import dayjs from 'dayjs';
+import { useAppContext } from '../context/AppContext';
+
+const LeaveTimeline = ({ employees, leaveRecords }) => {
+    const { leaveTypes } = useAppContext();
+    const [viewMode, setViewMode] = useState('month');
+    const [showInactive, setShowInactive] = useState(false);
+
+    const getLeaveColor = (leaveType) => {
+        const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
+        return type?.color || '#4F46E5';
+    };
+
+    const getDaysRange = useMemo(() => {
+        const today = dayjs();
+        if (viewMode === 'day') {
+            return [today];
+        } else if (viewMode === 'week') {
+            return Array.from({ length: 7 }, (_, i) => today.add(i, 'day'));
+        } else {
+            // month - show next 30 days
+            return Array.from({ length: 30 }, (_, i) => today.add(i, 'day'));
+        }
+    }, [viewMode]);
+
+    if (!leaveRecords || leaveRecords.length === 0) {
+        return (
+            <Paper sx={{ p: 4, textAlign: 'center', bgcolor: '#F9FAFB', borderRadius: '12px' }}>
+                <Typography color="textSecondary">No leave records available</Typography>
+            </Paper>
+        );
+    }
+
+    const getLeaveInfo = (emp, day) => {
+        return (Array.isArray(leaveRecords) ? leaveRecords : [])
+            .filter(l => l.employeeId === emp.id)
+            .find(l => {
+                const start = dayjs(l.startDate);
+                const end = dayjs(l.endDate);
+                return (day.isValid() && start.isValid() && end.isValid()) &&
+                    (day.isSame(start, 'day') || day.isAfter(start, 'day')) &&
+                    (day.isSame(end, 'day') || day.isBefore(end, 'day'));
+            });
+    };
+
+    return (
+        <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
+            <Box sx={{ p: 2, borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>Team Leave Timeline</Typography>
+                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                    <ToggleButtonGroup
+                        value={showInactive ? 'all' : 'active'}
+                        exclusive
+                        onChange={(e, val) => val && setShowInactive(val === 'all')}
+                        size="small"
+                        color="primary"
+                    >
+                        <ToggleButton value="active" sx={{ textTransform: 'none', fontWeight: 600 }}>Active Only</ToggleButton>
+                        <ToggleButton value="all" sx={{ textTransform: 'none', fontWeight: 600 }}>Show All</ToggleButton>
+                    </ToggleButtonGroup>
+                    <ToggleButtonGroup
+                        value={viewMode}
+                        exclusive
+                        onChange={(e, newMode) => newMode && setViewMode(newMode)}
+                        size="small"
+                    >
+                        <ToggleButton value="day">Day</ToggleButton>
+                        <ToggleButton value="week">Week</ToggleButton>
+                        <ToggleButton value="month">30 Days</ToggleButton>
+                    </ToggleButtonGroup>
+                </Box>
+            </Box>
+            <Box sx={{ overflowX: 'auto' }}>
+                <Box sx={{ minWidth: Math.max(800, getDaysRange.length * 30) }}>
+                    {/* Header Row */}
+                    <Grid container>
+                        <Grid item xs={3} sx={{ p: 1.5, borderBottom: '1px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB' }}>
+                            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Employee</Typography>
+                        </Grid>
+                        <Grid item xs={9} sx={{ display: 'flex', borderBottom: '1px solid #E5E7EB' }}>
+                            {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => (
+                                <Box
+                                    key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
+                                    sx={{
+                                        flex: 1,
+                                        textAlign: 'center',
+                                        p: 1,
+                                        borderRight: '1px solid #F3F4F6',
+                                        minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
+                                        bgcolor: [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
+                                        position: 'relative'
+                                    }}
+                                >
+                                    <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', display: 'block' }}>
+                                        {day.format('D')}
+                                    </Typography>
+                                    {viewMode !== 'day' && (
+                                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'textSecondary', display: 'block' }}>
+                                            {day.format('ddd')}
+                                        </Typography>
+                                    )}
+                                </Box>
+                            ))}
+                        </Grid>
+                    </Grid>
+
+                    {/* Employee Rows */}
+                    {employees
+                        .filter(e => showInactive || e.status !== 'Inactive')
+                        .filter(emp => {
+                            // Only show employees who have leave in the current range
+                            return leaveRecords.some(l => {
+                                if (l.employeeId !== emp.id) return false;
+                                const start = dayjs(l.startDate);
+                                const end = dayjs(l.endDate);
+                                return getDaysRange.some(day =>
+                                    (day.isSame(start, 'day') || day.isAfter(start, 'day')) &&
+                                    (day.isSame(end, 'day') || day.isBefore(end, 'day'))
+                                );
+                            });
+                        })
+                        .map((emp) => {
+                            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
+
+                            return (
+                                <Grid container key={emp.id}>
+                                    <Grid item xs={3} sx={{ p: 1.5, borderBottom: '1px solid #F3F4F6', borderRight: '1px solid #E5E7EB', bgcolor: '#FAFAFA' }}>
+                                        <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>{emp.name}</Typography>
+                                    </Grid>
+                                    <Grid item xs={9} sx={{ display: 'flex', borderBottom: '1px solid #F3F4F6', position: 'relative' }}>
+                                        {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => {
+                                            const leaveInfo = getLeaveInfo(emp, day);
+                                            const isLeave = !!leaveInfo;
+                                            const leaveColor = leaveInfo ? getLeaveColor(leaveInfo.type) : 'transparent';
+                                            const leaveType = leaveInfo ? (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveInfo.type) : null;
+
+                                            return (
+                                                <Tooltip
+                                                    key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
+                                                    title={isLeave ? (
+                                                        <Box>
+                                                            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>
+                                                                {emp.name}
+                                                            </Typography>
+                                                            <Typography variant="caption" sx={{ display: 'block' }}>
+                                                                {leaveType?.name || leaveInfo.type}
+                                                            </Typography>
+                                                            <Typography variant="caption" sx={{ display: 'block' }}>
+                                                                {dayjs(leaveInfo.startDate).format('DD MMM')} - {dayjs(leaveInfo.endDate).format('DD MMM')}
+                                                            </Typography>
+                                                        </Box>
+                                                    ) : ''}
+                                                    arrow
+                                                >
+                                                    <Box
+                                                        sx={{
+                                                            flex: 1,
+                                                            borderRight: '1px solid #F3F4F6',
+                                                            minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
+                                                            height: 40,
+                                                            bgcolor: isLeave ? leaveColor : 'transparent',
+                                                            opacity: isLeave ? 0.8 : 1,
+                                                            cursor: isLeave ? 'pointer' : 'default',
+                                                            transition: 'all 0.2s',
+                                                            '&:hover': isLeave ? {
+                                                                opacity: 1,
+                                                                transform: 'scale(1.05)',
+                                                                zIndex: 1
+                                                            } : {}
+                                                        }}
+                                                    />
+                                                </Tooltip>
+                                            );
+                                        })}
+                                    </Grid>
+                                </Grid>
+                            );
+                        })}
+                </Box>
+            </Box>
+        </Paper >
+    );
+};
+
+export default LeaveTimeline;
+
