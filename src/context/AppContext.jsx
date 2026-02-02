@@ -89,10 +89,19 @@ export const AppProvider = ({ children }) => {
             const types = localStorage.getItem('leaveTypes');
             const holidays = localStorage.getItem('publicHolidays');
 
-            setEmployees(Array.isArray(JSON.parse(emp)) ? JSON.parse(emp) : defaultEmployees);
-            setLeaveRecords(Array.isArray(JSON.parse(records)) ? JSON.parse(records) : []);
-            setLeaveTypes(Array.isArray(JSON.parse(types)) ? JSON.parse(types) : defaultLeaveTypes);
-            setPublicHolidays(Array.isArray(JSON.parse(holidays)) ? JSON.parse(holidays) : defaultHolidays);
+            const parseSafely = (data, fallback) => {
+                try {
+                    const parsed = JSON.parse(data);
+                    return Array.isArray(parsed) ? parsed : fallback;
+                } catch {
+                    return fallback;
+                }
+            };
+
+            setEmployees(parseSafely(emp, defaultEmployees));
+            setLeaveRecords(parseSafely(records, []));
+            setLeaveTypes(parseSafely(types, defaultLeaveTypes));
+            setPublicHolidays(parseSafely(holidays, defaultHolidays));
             setAdminPassword(localStorage.getItem('adminPassword') || 'admin123');
         } catch (e) {
             console.error('Error loading from local storage:', e);
@@ -105,9 +114,17 @@ export const AppProvider = ({ children }) => {
 
     useEffect(() => {
         const load = async () => {
+            // Safety timeout: ensure loading screen is removed even if fetch hangs
+            const timeout = setTimeout(() => {
+                console.warn('Initialization timeout reached. Forcing app render.');
+                setIsLoading(false);
+            }, 2000);
+
             try {
                 if (import.meta.env.DEV) {
                     loadFromLocalStorage();
+                    setIsLoading(false);
+                    clearTimeout(timeout);
                     return;
                 }
 
@@ -126,9 +143,11 @@ export const AppProvider = ({ children }) => {
                 } else {
                     loadFromLocalStorage();
                 }
-            } catch {
+            } catch (error) {
+                console.error('Initial load failed:', error);
                 loadFromLocalStorage();
             } finally {
+                clearTimeout(timeout);
                 setIsLoading(false);
             }
         };
@@ -255,7 +274,8 @@ export const AppProvider = ({ children }) => {
 
     const addLeave = (employeeId, type, startDate, endDate) => {
         const days = calculateUsedDays(startDate, endDate);
-        setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate }]);
+        const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
+        setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate, status }]);
 
         const leaveType = leaveTypes.find(t => t.code === type);
         if (leaveType?.isDeductible !== false) {
@@ -266,7 +286,16 @@ export const AppProvider = ({ children }) => {
     };
 
     const updateLeave = (id, data) => {
-        setLeaveRecords(leaveRecords.map(l => l.id === id ? { ...l, ...data } : l));
+        setLeaveRecords(leaveRecords.map(l => {
+            if (l.id === id) {
+                const updated = { ...l, ...data };
+                if (data.startDate) {
+                    updated.status = dayjs(data.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
+                }
+                return updated;
+            }
+            return l;
+        }));
         // Note: Full recalculation of 'used' days would happen in useEffect or on-demand
     };
 
@@ -314,6 +343,11 @@ export const AppProvider = ({ children }) => {
     const verifyAdminPassword = (password) => password === adminPassword;
 
     const addUser = (userData) => {
+        const exists = users.find(u => u.username.toLowerCase() === userData.username.toLowerCase());
+        if (exists) {
+            alert("Username already exists.");
+            return;
+        }
         setUsers([...users, { ...userData, id: Date.now().toString() }]);
     };
 
@@ -341,7 +375,7 @@ export const AppProvider = ({ children }) => {
     };
 
     const login = (username, password) => {
-        const user = users.find(u => u.username === username && u.password === password);
+        const user = users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
         if (!user) return { success: false, message: 'Invalid username or password' };
 
         setCurrentUser(user);

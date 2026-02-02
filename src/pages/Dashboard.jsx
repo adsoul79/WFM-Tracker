@@ -186,6 +186,22 @@ const Dashboard = () => {
         }
     };
 
+    const handleDownloadAgentReport = (employee) => {
+        try {
+            const reportData = {
+                employees,
+                leaveRecords,
+                leaveTypes,
+                publicHolidays
+            };
+            const generator = new PDFReportGenerator(reportData);
+            generator.generateAgentReport(employee.id);
+        } catch (error) {
+            console.error('Error generating agent report:', error);
+            alert(`Error: ${error.message}`);
+        }
+    };
+
     const handleGenerateDummyData = () => {
         if (!window.confirm('This will generate dummy leave data for all employees. Existing leave records will be replaced. Continue?')) {
             return;
@@ -362,6 +378,7 @@ const Dashboard = () => {
                                 onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
                                 onEdit={(e) => { setEditEmp({ id: e.id, name: e.name, entitlement: e.entitlement, type: e.type, team: e.team, workPattern: e.workPattern, status: e.status || 'Active', joinDate: e.joinDate }); setOpenEditEmp(true); }}
                                 onDelete={(e) => { if (window.confirm(`Delete ${e.name}? This will also remove all their leave records.`)) removeEmployee(e.id); }}
+                                onDownloadReport={handleDownloadAgentReport}
                             />
                         </Grid>
                     ))}
@@ -594,6 +611,7 @@ const Dashboard = () => {
                         removeLeave(leave.id);
                     }
                 }}
+                onDownloadReport={handleDownloadAgentReport}
             />
 
             {/* Edit Leave Dialog */}

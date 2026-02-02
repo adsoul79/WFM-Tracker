@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent, Typography, Box, Button, Divider, Chip } from '@mui/material';
+import { PictureAsPdf, Download } from '@mui/icons-material';
 import { PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import dayjs from 'dayjs';
 
-const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, isAdminMode, leaveRecords = [] }) => {
+const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, onDownloadReport, isAdminMode, leaveRecords = [] }) => {
     const data = [
         { name: 'Used', value: employee.used },
         { name: 'Remaining', value: Math.max(0, employee.entitlement - employee.used) },
@@ -200,6 +201,17 @@ const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, isAdm
                         </Button>
                     </Box>
                 )}
+                <Button
+                    fullWidth
+                    variant="outlined"
+                    size="small"
+                    color="primary"
+                    startIcon={<Download />}
+                    onClick={() => onDownloadReport(employee)}
+                    sx={{ mt: 1, borderRadius: '8px', textTransform: 'none', fontWeight: 700, borderColor: 'rgba(79, 70, 229, 0.3)' }}
+                >
+                    Report
+                </Button>
             </CardContent>
         </Card>
     );

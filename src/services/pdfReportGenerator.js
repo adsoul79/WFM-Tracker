@@ -502,7 +502,131 @@ class PDFReportGenerator {
         });
     }
 
-    // Main generation method
+    // AGENT SPECIFIC REPORT - NEW
+    generateAgentReport(employeeId) {
+        try {
+            const employee = this.data.employees.find(e => e.id === employeeId);
+            if (!employee) throw new Error('Employee not found');
+
+            const employeeLeaves = this.data.leaveRecords.filter(l => l.employeeId === employeeId);
+
+            // Cover / Header
+            this.doc.setFillColor(...this.colors.primary);
+            // Draw a more robust header shape
+            this.doc.triangle(0, 0, this.pageWidth, 0, 0, 80, 'F');
+            this.doc.triangle(this.pageWidth, 0, 0, 80, this.pageWidth, 35, 'F');
+
+            this.doc.setTextColor(255, 255, 255);
+            this.setFont(22, 'bold');
+            this.doc.text('Performance & Leave Insight', this.margin, 25);
+            this.setFont(10, 'normal');
+            this.doc.text(`Employee Portfolio: ${employee.name}`, this.margin, 34);
+
+            this.currentY = 70;
+
+            // Stats row
+            const usagePercent = (employee.used / employee.entitlement) * 100;
+            const balance = employee.entitlement - employee.used;
+
+            this.drawGauge(this.margin, this.currentY, 15, usagePercent, 'Usage Rate', this.colors.accent);
+
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...this.colors.text);
+            this.doc.text('Key Metrics', this.margin + 50, this.currentY + 5);
+
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            const metrics = [
+                ['Total Entitlement:', `${employee.entitlement} Days`],
+                ['Leaves Utilized:', `${employee.used} Days`],
+                ['Remaining Balance:', `${balance} Days`],
+                ['Status:', employee.status || 'Active']
+            ];
+
+            let metY = this.currentY + 12;
+            metrics.forEach(([label, value]) => {
+                this.setFont(9, 'bold');
+                this.doc.setTextColor(...this.colors.text);
+                this.doc.text(label, this.margin + 50, metY);
+                this.setFont(9, 'normal');
+                this.doc.setTextColor(...this.colors.accent);
+                this.doc.text(value, this.margin + 90, metY);
+                metY += 6;
+            });
+
+            this.currentY += 45;
+
+            // Trend Section
+            this.addTitle('Utilization Trend', 'Past 6 months activity');
+            const trendData = [];
+            for (let i = 5; i >= 0; i--) {
+                const m = dayjs().subtract(i, 'month');
+                let count = 0;
+                employeeLeaves.forEach(l => {
+                    const start = dayjs(l.startDate);
+                    const end = dayjs(l.endDate);
+                    if ((start.format('YYYY-MM') === m.format('YYYY-MM')) || (end.format('YYYY-MM') === m.format('YYYY-MM'))) {
+                        count += 1; // Simplified count for trend
+                    }
+                });
+                trendData.push({ month: m.format('MMM'), value: count });
+            }
+
+            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 40, trendData, this.colors.accent);
+            this.currentY += 55;
+
+            // History Table
+            this.addTitle('Leave Record History');
+            const headers = ['Type', 'Start Date', 'End Date', 'Days', 'Status'];
+            const colWidths = [40, 40, 40, 20, 30];
+
+            this.setFont(9, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            let curX = this.margin;
+            headers.forEach((h, i) => {
+                this.doc.text(h, curX, this.currentY);
+                curX += colWidths[i];
+            });
+
+            this.currentY += 3;
+            this.doc.setDrawColor(...this.colors.border);
+            this.doc.line(this.margin, this.currentY, this.pageWidth - this.margin, this.currentY);
+            this.currentY += 7;
+
+            this.setFont(8, 'normal');
+            employeeLeaves.sort((a, b) => dayjs(b.startDate).diff(dayjs(a.startDate))).forEach(leave => {
+                if (this.currentY > this.pageHeight - 20) {
+                    this.newPage();
+                    this.currentY += 10;
+                }
+
+                const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
+                const days = dayjs(leave.endDate).diff(dayjs(leave.startDate), 'day') + 1;
+
+                curX = this.margin;
+                this.doc.setTextColor(...this.colors.text);
+                this.doc.text(leave.type, curX, this.currentY); curX += colWidths[0];
+                this.doc.text(dayjs(leave.startDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[1];
+                this.doc.text(dayjs(leave.endDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[2];
+                this.doc.text(days.toString(), curX, this.currentY); curX += colWidths[3];
+
+                this.doc.setFillColor(...(status === 'Approved' ? this.colors.success : this.colors.accent));
+                this.doc.circle(curX + 2, this.currentY - 1, 1.5, 'F');
+                this.doc.text(status, curX + 6, this.currentY);
+
+                this.currentY += 6;
+            });
+
+            this.addFooter();
+            const fileName = `Report_${employee.name.replace(/\s+/g, '_')}_${dayjs().format('YYYYMMDD')}.pdf`;
+            this.doc.save(fileName);
+        } catch (error) {
+            console.error('Agent PDF Generation Failure:', error);
+            throw error;
+        }
+    }
+
+    // Main generation method for Executive Report
     generate() {
         try {
             this.generateCoverPage();
