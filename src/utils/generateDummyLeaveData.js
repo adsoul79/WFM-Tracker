@@ -4,6 +4,39 @@ import dayjs from 'dayjs';
  * Generates realistic dummy leave data for testing
  * Creates leave records distributed over the past 6 months and next 3 months
  */
+/**
+ * Generates a realistic set of dummy employees
+ */
+export const generateDummyEmployees = () => {
+    const roles = ['Software Engineer', 'Project Manager', 'HR Manager', 'IT Specialist', 'Designer', 'QA Engineer', 'Product Owner'];
+    const types = ['Full-Time', 'Outsource'];
+    const departments = ['Engineering', 'Product', 'Human Resources', 'Operations'];
+
+    const names = [
+        'Zayed Al Jeaidi', 'Sara Ahmed', 'John Doe', 'Fatima Al Mansoori',
+        'Michael Smith', 'Elena Rodriguez', 'David Chen', 'Aisha Salem',
+        'Robert Wilson', 'Mariam Khalifa', 'Klaus Mueller', 'Lina Hassan'
+    ];
+
+    return names.map((name, index) => {
+        const type = Math.random() > 0.8 ? 'Outsource' : 'Full-Time';
+        const role = roles[Math.floor(Math.random() * roles.length)];
+        const isZayed = name === 'Zayed Al Jeaidi';
+
+        return {
+            id: isZayed ? '1' : (index + 2).toString(),
+            name: name,
+            role: isZayed ? 'Admin' : role,
+            entitlement: type === 'Outsource' ? 0 : 33,
+            used: 0,
+            type: type,
+            workPattern: '5-day',
+            joinDate: dayjs().subtract(Math.floor(Math.random() * 24), 'month').format('YYYY-MM-DD'),
+            status: 'Active'
+        };
+    });
+};
+
 export const generateDummyLeaveData = (employees, leaveTypes) => {
     const leaveRecords = [];
     const today = dayjs();

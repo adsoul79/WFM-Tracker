@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Grid, Typography, Box, Paper, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem, Divider, FormControl, InputLabel, Select, DialogContentText, Chip } from '@mui/material';
-import { PictureAsPdf, DataObject } from '@mui/icons-material';
+import { PictureAsPdf, DataObject, CloudDone, CloudSync, CloudOff, SyncProblem } from '@mui/icons-material';
 import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
@@ -11,10 +11,10 @@ import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
-import { generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
+import { generateDummyEmployees, generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
 
 const Dashboard = () => {
-    const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday } = useAppContext();
+    const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday, syncStatus, refreshData } = useAppContext();
     const [openAddEmp, setOpenAddEmp] = useState(false);
     const [openEditEmp, setOpenEditEmp] = useState(false);
     const [openAddLeave, setOpenAddLeave] = useState(false);
@@ -203,18 +203,25 @@ const Dashboard = () => {
     };
 
     const handleGenerateDummyData = () => {
-        if (!window.confirm('This will generate dummy leave data for all employees. Existing leave records will be replaced. Continue?')) {
+        if (!window.confirm('This will replace ALL CURRENT DATA (employees and leaves) with a fresh dummy workforce and history. Continue?')) {
             return;
         }
 
         try {
-            const newLeaveRecords = generateDummyLeaveData(employees, leaveTypes);
-            const updatedEmployees = updateEmployeeUsedDays(employees, newLeaveRecords, leaveTypes, publicHolidays);
+            // 1. Generate fresh employees
+            const newEmployees = generateDummyEmployees();
 
+            // 2. Generate leave records for these new employees
+            const newLeaveRecords = generateDummyLeaveData(newEmployees, leaveTypes);
+
+            // 3. Sync used days
+            const syncedEmployees = updateEmployeeUsedDays(newEmployees, newLeaveRecords, leaveTypes, publicHolidays);
+
+            // 4. Update the global state entirely
+            setEmployees(syncedEmployees);
             setLeaveRecords(newLeaveRecords);
-            setEmployees(updatedEmployees);
 
-            alert(`Generated ${newLeaveRecords.length} leave records for ${employees.length} employees!`);
+            alert(`Success! Generated a fresh workforce of ${syncedEmployees.length} employees with ${newLeaveRecords.length} leave records.`);
         } catch (error) {
             console.error('Error generating dummy data:', error);
             alert('Error generating dummy data. Please try again.');
@@ -223,9 +230,30 @@ const Dashboard = () => {
 
     return (
         <Box>
-            <Box sx={{ pb: 3 }}>
-                <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 800, mb: 0.5 }}>TAWASOL - Workforce Intelligence Tracker</Typography>
-                <Typography variant="body2" color="textSecondary">Executive Management & Workforce Insights</Typography>
+            <Box sx={{ pb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Box>
+                    <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 800, mb: 0.5 }}>TAWASOL - Workforce Intelligence Tracker</Typography>
+                    <Typography variant="body2" color="textSecondary">Executive Management & Workforce Insights</Typography>
+                </Box>
+
+                {/* Sync Status Badge */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    {syncStatus === 'synced' && <Chip icon={<CloudDone />} label="Cloud Synced" color="success" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+                    {syncStatus === 'syncing' && <Chip icon={<CloudSync />} label="Syncing..." color="primary" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+                    {syncStatus === 'error' && <Chip icon={<SyncProblem />} label="Sync Error" color="error" size="small" variant="outlined" sx={{ borderRadius: '6px' }} onClick={refreshData} />}
+                    {syncStatus === 'local-only' && <Chip icon={<CloudOff />} label="Local Mode" color="default" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+
+                    {/* Refresh Button */}
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        onClick={refreshData}
+                        sx={{ minWidth: 'auto', p: 0.5, color: 'text.secondary' }}
+                        title="Refresh Data"
+                    >
+                        <DataObject sx={{ fontSize: 18 }} />
+                    </Button>
+                </Box>
             </Box>
 
             {/* KPI Section - Enhanced */}

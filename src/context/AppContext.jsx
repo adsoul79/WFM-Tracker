@@ -25,6 +25,7 @@ export const AppProvider = ({ children }) => {
         }
     });
     const [adminPassword, setAdminPassword] = useState('admin123');
+    const [syncStatus, setSyncStatus] = useState('local-only'); // 'synced', 'syncing', 'error', 'local-only'
 
     const [isMasterAuthenticated, setIsMasterAuthenticated] = useState(
         () => localStorage.getItem('isMasterAuthenticated') === 'true'
@@ -124,10 +125,12 @@ export const AppProvider = ({ children }) => {
                 if (import.meta.env.DEV) {
                     loadFromLocalStorage();
                     setIsLoading(false);
+                    setSyncStatus('local-only');
                     clearTimeout(timeout);
                     return;
                 }
 
+                setSyncStatus('syncing');
                 const res = await fetch('/api/storage');
                 if (res.ok) {
                     const data = await res.json();
@@ -137,15 +140,19 @@ export const AppProvider = ({ children }) => {
                         setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
                         setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
                         setAdminPassword(data.adminPassword || 'admin123');
+                        setSyncStatus('synced');
                     } else {
                         loadFromLocalStorage();
+                        setSyncStatus('local-only');
                     }
                 } else {
                     loadFromLocalStorage();
+                    setSyncStatus('error');
                 }
             } catch (error) {
                 console.error('Initial load failed:', error);
                 loadFromLocalStorage();
+                setSyncStatus('error');
             } finally {
                 clearTimeout(timeout);
                 setIsLoading(false);
@@ -153,6 +160,11 @@ export const AppProvider = ({ children }) => {
         };
 
         load();
+
+        // Refresh on window focus to catch mobile updates
+        const handleFocus = () => load();
+        window.addEventListener('focus', handleFocus);
+        return () => window.removeEventListener('focus', handleFocus);
     }, []);
 
     /* ---------------- SYNC TO KV ---------------- */
@@ -191,17 +203,32 @@ export const AppProvider = ({ children }) => {
         localStorage.setItem('publicHolidays', JSON.stringify(publicHolidays));
         localStorage.setItem('adminPassword', adminPassword);
 
-        fetch('/api/storage', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                employees,
-                leaveRecords,
-                leaveTypes,
-                publicHolidays,
-                adminPassword
-            })
-        }).catch(() => { });
+        const sync = async () => {
+            setSyncStatus('syncing');
+            try {
+                const res = await fetch('/api/storage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        employees,
+                        leaveRecords,
+                        leaveTypes,
+                        publicHolidays,
+                        adminPassword
+                    })
+                });
+                if (res.ok) {
+                    setSyncStatus('synced');
+                } else {
+                    setSyncStatus('error');
+                }
+            } catch (err) {
+                console.error('Sync failed:', err);
+                setSyncStatus('error');
+            }
+        };
+
+        sync();
     }, [employees, leaveRecords, leaveTypes, publicHolidays, adminPassword, isLoading]);
 
     /* ---------------- HELPERS ---------------- */
@@ -436,7 +463,38 @@ export const AppProvider = ({ children }) => {
             currentUser,
             isAdminMode,
             setIsAdminMode,
-            isMasterAuthenticated
+            isMasterAuthenticated,
+            syncStatus,
+            refreshData: () => {
+                setIsLoading(true);
+                const load = async () => {
+                    try {
+                        if (import.meta.env.DEV) {
+                            loadFromLocalStorage();
+                            setIsLoading(false);
+                            return;
+                        }
+                        setSyncStatus('syncing');
+                        const res = await fetch('/api/storage');
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && typeof data === 'object') {
+                                setEmployees(Array.isArray(data.employees) ? data.employees : defaultEmployees);
+                                setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
+                                setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
+                                setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
+                                setAdminPassword(data.adminPassword || 'admin123');
+                                setSyncStatus('synced');
+                            }
+                        }
+                    } catch (e) {
+                        setSyncStatus('error');
+                    } finally {
+                        setIsLoading(false);
+                    }
+                };
+                load();
+            }
         }}>
             {children}
         </AppContext.Provider>

@@ -201,17 +201,6 @@ const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, onDow
                         </Button>
                     </Box>
                 )}
-                <Button
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    color="primary"
-                    startIcon={<Download />}
-                    onClick={() => onDownloadReport(employee)}
-                    sx={{ mt: 1, borderRadius: '8px', textTransform: 'none', fontWeight: 700, borderColor: 'rgba(79, 70, 229, 0.3)' }}
-                >
-                    Report
-                </Button>
             </CardContent>
         </Card>
     );
