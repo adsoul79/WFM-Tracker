@@ -343,7 +343,8 @@ export const AppProvider = ({ children }) => {
     const verifyAdminPassword = (password) => password === adminPassword;
 
     const addUser = (userData) => {
-        const exists = users.find(u => u.username.toLowerCase() === userData.username.toLowerCase());
+        if (!userData?.username) return;
+        const exists = users.find(u => u.username?.toLowerCase() === userData.username.toLowerCase());
         if (exists) {
             alert("Username already exists.");
             return;
@@ -375,7 +376,13 @@ export const AppProvider = ({ children }) => {
     };
 
     const login = (username, password) => {
-        const user = users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+        if (!username || !password) return { success: false, message: 'Please provide credentials' };
+
+        const user = users.find(u =>
+            u.username?.toLowerCase() === username.toLowerCase() &&
+            u.password === password
+        );
+
         if (!user) return { success: false, message: 'Invalid username or password' };
 
         setCurrentUser(user);

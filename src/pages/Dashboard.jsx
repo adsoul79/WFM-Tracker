@@ -14,7 +14,7 @@ import PDFReportGenerator from '../services/pdfReportGenerator';
 import { generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
 
 const Dashboard = () => {
-    const { employees, leaveRecords, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday } = useAppContext();
+    const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday } = useAppContext();
     const [openAddEmp, setOpenAddEmp] = useState(false);
     const [openEditEmp, setOpenEditEmp] = useState(false);
     const [openAddLeave, setOpenAddLeave] = useState(false);
@@ -304,7 +304,7 @@ const Dashboard = () => {
 
             {/* Action Buttons */}
             <Box sx={{ mb: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                {isAdminMode && (
+                {isAdminMode && currentUser?.username?.toLowerCase() === 'zayed' && (
                     <Button
                         variant="outlined"
                         color="secondary"
