@@ -102,7 +102,13 @@ export const AppProvider = ({ children }) => {
 
             setEmployees(parseSafely(emp, defaultEmployees));
             setLeaveRecords(parseSafely(records, []));
-            setLeaveTypes(parseSafely(types, defaultLeaveTypes));
+            // Migration handling for local storage
+            const loadedTypes = parseSafely(types, defaultLeaveTypes);
+            const migratedTypes = loadedTypes.map(t => ({
+                ...t,
+                deductionValue: t.deductionValue !== undefined ? t.deductionValue : (t.code === 'Half Day' ? 0.45 : 1)
+            }));
+            setLeaveTypes(migratedTypes);
             setPublicHolidays(parseSafely(holidays, defaultHolidays));
             setAdminPassword(localStorage.getItem('adminPassword') || 'admin123');
         } catch (e) {
@@ -138,7 +144,13 @@ export const AppProvider = ({ children }) => {
                     if (data && typeof data === 'object') {
                         setEmployees(Array.isArray(data.employees) ? data.employees : defaultEmployees);
                         setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
-                        setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
+                        // Migration: Ensure deductionValue exists
+                        const loadedTypes = Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes;
+                        const migratedTypes = loadedTypes.map(t => ({
+                            ...t,
+                            deductionValue: t.deductionValue !== undefined ? t.deductionValue : (t.code === 'Half Day' ? 0.45 : 1)
+                        }));
+                        setLeaveTypes(migratedTypes);
                         setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
                         if (Array.isArray(data.users)) setUsers(data.users);
                         setAdminPassword(data.adminPassword || 'admin123');
@@ -487,7 +499,13 @@ export const AppProvider = ({ children }) => {
                             if (data && typeof data === 'object') {
                                 setEmployees(Array.isArray(data.employees) ? data.employees : defaultEmployees);
                                 setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
-                                setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
+                                // Migration: Ensure deductionValue exists
+                                const loadedTypes = Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes;
+                                const migratedTypes = loadedTypes.map(t => ({
+                                    ...t,
+                                    deductionValue: t.deductionValue !== undefined ? t.deductionValue : (t.code === 'Half Day' ? 0.45 : 1)
+                                }));
+                                setLeaveTypes(migratedTypes);
                                 setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
                                 if (Array.isArray(data.users)) setUsers(data.users);
                                 setAdminPassword(data.adminPassword || 'admin123');
