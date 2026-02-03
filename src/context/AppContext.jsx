@@ -72,9 +72,10 @@ export const AppProvider = ({ children }) => {
     ];
 
     const defaultLeaveTypes = [
-        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true },
-        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false },
-        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false }
+        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true, deductionValue: 1 },
+        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false, deductionValue: 0 },
+        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false, deductionValue: 0 },
+        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45 }
     ];
 
     const defaultHolidays = [
@@ -179,8 +180,9 @@ export const AppProvider = ({ children }) => {
             const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
             const totalUsed = empLeaves.reduce((sum, leave) => {
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
-                if (leave.type !== 'Annual') return sum;
-                return sum + calculateUsedDays(leave.startDate, leave.endDate);
+                if (!leaveType?.isDeductible) return sum;
+                const val = leaveType.deductionValue !== undefined ? Number(leaveType.deductionValue) : (leave.type === 'Half Day' ? 0.45 : 1);
+                return sum + (calculateUsedDays(leave.startDate, leave.endDate) * val);
             }, 0);
 
             if (emp.used !== totalUsed) {
@@ -307,9 +309,10 @@ export const AppProvider = ({ children }) => {
         setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate, status }]);
 
         const leaveType = leaveTypes.find(t => t.code === type);
-        if (type === 'Annual') {
+        if (leaveType?.isDeductible) {
+            const val = leaveType.deductionValue !== undefined ? Number(leaveType.deductionValue) : (type === 'Half Day' ? 0.45 : 1);
             setEmployees(employees.map(e =>
-                e.id === employeeId ? { ...e, used: (e.used || 0) + days } : e
+                e.id === employeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
             ));
         }
     };
@@ -334,9 +337,10 @@ export const AppProvider = ({ children }) => {
             const days = calculateUsedDays(leave.startDate, leave.endDate);
             const leaveType = leaveTypes.find(t => t.code === leave.type);
 
-            if (leave.type === 'Annual') {
+            if (leaveType?.isDeductible) {
+                const val = leaveType.deductionValue !== undefined ? Number(leaveType.deductionValue) : (leave.type === 'Half Day' ? 0.45 : 1);
                 setEmployees(employees.map(e =>
-                    e.id === leave.employeeId ? { ...e, used: Math.max(0, (e.used || 0) - days) } : e
+                    e.id === leave.employeeId ? { ...e, used: Math.max(0, (e.used || 0) - (days * val)) } : e
                 ));
             }
         }
@@ -355,8 +359,8 @@ export const AppProvider = ({ children }) => {
         setPublicHolidays(publicHolidays.filter(h => h.id !== id));
     };
 
-    const addLeaveType = (name, code, color, isPaid, isDeductible = true) => {
-        setLeaveTypes([...leaveTypes, { id: Date.now(), name, code, color, isPaid, isDeductible }]);
+    const addLeaveType = (name, code, color, isPaid, isDeductible = true, deductionValue = 1) => {
+        setLeaveTypes([...leaveTypes, { id: Date.now(), name, code, color, isPaid, isDeductible, deductionValue: Number(deductionValue) }]);
     };
 
     const updateLeaveType = (id, data) => {

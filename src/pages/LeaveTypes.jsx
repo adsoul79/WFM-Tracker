@@ -13,7 +13,8 @@ const LeaveTypes = () => {
         name: '',
         code: '',
         color: '#4F46E5',
-        isPaid: true
+        isPaid: true,
+        deductionValue: 1.0
     });
 
     const [editType, setEditType] = useState({
@@ -21,7 +22,8 @@ const LeaveTypes = () => {
         name: '',
         code: '',
         color: '#4F46E5',
-        isPaid: true
+        isPaid: true,
+        deductionValue: 1.0
     });
 
     const handleAdd = () => {
@@ -37,8 +39,8 @@ const LeaveTypes = () => {
             return;
         }
 
-        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid);
-        setNewType({ name: '', code: '', color: '#4F46E5', isPaid: true });
+        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, true, newType.deductionValue);
+        setNewType({ name: '', code: '', color: '#4F46E5', isPaid: true, deductionValue: 1.0 });
         setOpenAdd(false);
     };
 
@@ -47,7 +49,9 @@ const LeaveTypes = () => {
             name: editType.name,
             code: editType.code,
             color: editType.color,
-            isPaid: editType.isPaid
+            isPaid: editType.isPaid,
+            deductionValue: Number(editType.deductionValue),
+            isDeductible: Number(editType.deductionValue) > 0
         });
         setOpenEdit(false);
     };
@@ -132,6 +136,13 @@ const LeaveTypes = () => {
                         label="Paid Leave"
                         sx={{ mt: 2 }}
                     />
+                    <TextField
+                        fullWidth label="Deduction Value (Days)" margin="normal" type="number"
+                        inputProps={{ step: "0.01", min: "0" }}
+                        value={newType.deductionValue}
+                        onChange={(e) => setNewType({ ...newType, deductionValue: e.target.value })}
+                        helperText="How many days to deduct from balance per booked day (e.g. 1.0, 0.5)"
+                    />
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setOpenAdd(false)}>Cancel</Button>
@@ -172,6 +183,13 @@ const LeaveTypes = () => {
                         control={<Switch checked={editType.isPaid} onChange={(e) => setEditType({ ...editType, isPaid: e.target.checked })} />}
                         label="Paid Leave"
                         sx={{ mt: 2 }}
+                    />
+                    <TextField
+                        fullWidth label="Deduction Value (Days)" margin="normal" type="number"
+                        inputProps={{ step: "0.01", min: "0" }}
+                        value={editType.deductionValue !== undefined ? editType.deductionValue : 1}
+                        onChange={(e) => setEditType({ ...editType, deductionValue: e.target.value })}
+                        helperText="How many days to deduct from balance per booked day (e.g. 1.0, 0.5)"
                     />
                 </DialogContent>
                 <DialogActions>
