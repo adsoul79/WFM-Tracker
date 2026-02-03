@@ -480,6 +480,7 @@ export const AppProvider = ({ children }) => {
             updateLeaveType,
             removeLeaveType,
             calculateUsedDays,
+            getDeductionValue,
             checkLeaveOverlap,
             isHoliday,
             verifyAdminPassword,

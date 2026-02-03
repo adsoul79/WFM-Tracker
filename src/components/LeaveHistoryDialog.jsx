@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode, onEditLeave, onDeleteLeave, onDownloadReport }) => {
-    const { calculateUsedDays } = useAppContext();
+    const { calculateUsedDays, leaveTypes, getDeductionValue } = useAppContext();
 
     if (!employee) return null;
 
@@ -40,6 +40,9 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                             <TableBody>
                                 {employeeLeaves.map((leave) => {
                                     const days = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
+                                    const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
+                                    const val = getDeductionValue(leaveType);
+                                    const actualDays = Number((days * val).toFixed(2));
                                     const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
                                     const statusTag = (
                                         <Box sx={{
@@ -61,7 +64,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                             <TableCell>{leave.type}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell>{dayjs(leave.endDate).format('DD/MM/YYYY')}</TableCell>
-                                            <TableCell>{days}</TableCell>
+                                            <TableCell>{actualDays}</TableCell>
                                             <TableCell>{statusTag}</TableCell>
                                             {isAdminMode && (
                                                 <TableCell align="right">
