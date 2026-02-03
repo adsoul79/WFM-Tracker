@@ -139,6 +139,7 @@ export const AppProvider = ({ children }) => {
                         setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
                         setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
                         setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
+                        if (Array.isArray(data.users)) setUsers(data.users);
                         setAdminPassword(data.adminPassword || 'admin123');
                         setSyncStatus('synced');
                     } else {
@@ -178,7 +179,7 @@ export const AppProvider = ({ children }) => {
             const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
             const totalUsed = empLeaves.reduce((sum, leave) => {
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
-                if (leaveType?.isDeductible === false) return sum;
+                if (leave.type !== 'Annual') return sum;
                 return sum + calculateUsedDays(leave.startDate, leave.endDate);
             }, 0);
 
@@ -214,6 +215,7 @@ export const AppProvider = ({ children }) => {
                         leaveRecords,
                         leaveTypes,
                         publicHolidays,
+                        users,
                         adminPassword
                     })
                 });
@@ -305,7 +307,7 @@ export const AppProvider = ({ children }) => {
         setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate, status }]);
 
         const leaveType = leaveTypes.find(t => t.code === type);
-        if (leaveType?.isDeductible !== false) {
+        if (type === 'Annual') {
             setEmployees(employees.map(e =>
                 e.id === employeeId ? { ...e, used: (e.used || 0) + days } : e
             ));
@@ -332,7 +334,7 @@ export const AppProvider = ({ children }) => {
             const days = calculateUsedDays(leave.startDate, leave.endDate);
             const leaveType = leaveTypes.find(t => t.code === leave.type);
 
-            if (leaveType?.isDeductible !== false) {
+            if (leave.type === 'Annual') {
                 setEmployees(employees.map(e =>
                     e.id === leave.employeeId ? { ...e, used: Math.max(0, (e.used || 0) - days) } : e
                 ));
@@ -483,6 +485,7 @@ export const AppProvider = ({ children }) => {
                                 setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
                                 setLeaveTypes(Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes);
                                 setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
+                                if (Array.isArray(data.users)) setUsers(data.users);
                                 setAdminPassword(data.adminPassword || 'admin123');
                                 setSyncStatus('synced');
                             }

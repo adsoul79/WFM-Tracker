@@ -147,10 +147,7 @@ export const updateEmployeeUsedDays = (employees, leaveRecords, leaveTypes, publ
 
     return employees.map(emp => {
         const empLeaves = leaveRecords.filter(lr => lr.employeeId === emp.id);
-        const deductibleLeaves = empLeaves.filter(lr => {
-            const leaveType = leaveTypes.find(lt => lt.code === lr.type);
-            return leaveType?.isDeductible;
-        });
+        const deductibleLeaves = empLeaves.filter(lr => lr.type === 'Annual');
 
         const totalUsed = deductibleLeaves.reduce((sum, leave) => {
             return sum + calculateUsedDays(leave.startDate, leave.endDate, emp.type);
