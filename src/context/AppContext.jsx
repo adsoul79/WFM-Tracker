@@ -308,7 +308,7 @@ export const AppProvider = ({ children }) => {
         setEmployees([...employees, {
             id: Date.now(),
             name,
-            entitlement: parseInt(entitlement),
+            entitlement: Number(entitlement),
             used: 0,
             type: type || 'Full-Time',
             workPattern: workPattern || '5-day',

@@ -47,7 +47,7 @@ const EmployeeManagement = () => {
     const handleEditEmployee = () => {
         updateEmployee(editEmp.id, {
             name: editEmp.name,
-            entitlement: parseInt(editEmp.entitlement, 10),
+            entitlement: parseFloat(editEmp.entitlement),
             type: editEmp.type,
             workPattern: editEmp.workPattern,
             status: editEmp.status,
@@ -130,7 +130,7 @@ const EmployeeManagement = () => {
                                                 color: emp.entitlement - emp.used > 5 ? 'success.main' : 'warning.main'
                                             }}
                                         >
-                                            {emp.entitlement - emp.used} days
+                                            {Number((emp.entitlement - emp.used).toFixed(2))} days
                                         </Typography>
                                     </TableCell>
                                     <TableCell align="right">
@@ -182,6 +182,7 @@ const EmployeeManagement = () => {
                     />
                     <TextField
                         fullWidth label="Annual Leave Entitlement" margin="normal" type="number"
+                        inputProps={{ step: "0.01" }}
                         value={newEmp.entitlement}
                         onChange={(e) => setNewEmp({ ...newEmp, entitlement: e.target.value })}
                     />
@@ -218,6 +219,7 @@ const EmployeeManagement = () => {
                     />
                     <TextField
                         fullWidth label="Annual Leave Entitlement" margin="normal" type="number"
+                        inputProps={{ step: "0.01" }}
                         value={editEmp.entitlement}
                         onChange={(e) => setEditEmp({ ...editEmp, entitlement: e.target.value })}
                     />

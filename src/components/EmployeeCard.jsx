@@ -116,7 +116,7 @@ const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, onDow
                         textAlign: 'center'
                     }}>
                         <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                            {employee.entitlement - employee.used}
+                            {Number((employee.entitlement - employee.used).toFixed(2))}
                         </Typography>
                         <Typography variant="caption" color="textSecondary" sx={{ fontSize: '0.7rem' }}>Days Left</Typography>
                     </Box>
@@ -144,11 +144,11 @@ const EmployeeCard = ({ employee, onAddLeave, onHistory, onEdit, onDelete, onDow
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                     <Box>
                         <Typography variant="caption" color="textSecondary" sx={{ fontSize: '0.7rem' }}>USED</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{employee.used} Days</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(employee.used.toFixed(2))} Days</Typography>
                     </Box>
                     <Box sx={{ textAlign: 'right' }}>
                         <Typography variant="caption" color="textSecondary" sx={{ fontSize: '0.7rem' }}>TOTAL</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{employee.entitlement} Days</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(employee.entitlement.toFixed(2))} Days</Typography>
                     </Box>
                 </Box>
 
