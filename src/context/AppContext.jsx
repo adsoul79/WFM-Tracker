@@ -231,7 +231,7 @@ export const AppProvider = ({ children }) => {
         };
 
         sync();
-    }, [employees, leaveRecords, leaveTypes, publicHolidays, adminPassword, isLoading]);
+    }, [employees, leaveRecords, leaveTypes, publicHolidays, users, adminPassword, isLoading]);
 
     /* ---------------- HELPERS ---------------- */
 
