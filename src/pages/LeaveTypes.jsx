@@ -39,7 +39,8 @@ const LeaveTypes = () => {
             return;
         }
 
-        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, true, newType.deductionValue);
+        const isDeductible = Number(newType.deductionValue) > 0;
+        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, isDeductible, newType.deductionValue);
         setNewType({ name: '', code: '', color: '#4F46E5', isPaid: true, deductionValue: 1.0 });
         setOpenAdd(false);
     };

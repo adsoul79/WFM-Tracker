@@ -75,7 +75,8 @@ export const AppProvider = ({ children }) => {
         { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true, deductionValue: 1 },
         { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false, deductionValue: 0 },
         { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false, deductionValue: 0 },
-        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45 }
+        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45 },
+        { id: 5, name: 'Official Participation/Visit', code: 'Official', isPaid: true, isDeductible: false, deductionValue: 0 }
     ];
 
     const defaultHolidays = [
