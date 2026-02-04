@@ -50,8 +50,8 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                                     position: 'absolute',
                                     fontSize: '0.9rem',
                                     fontWeight: 900,
-                                    color: '#9CA3AF',
-                                    opacity: 0.3,
+                                    color: '#EF4444',
+                                    opacity: 0.4,
                                     pointerEvents: 'none'
                                 }}>
                                     ×
@@ -218,8 +218,8 @@ const Calendar = () => {
                                                 transform: 'translate(-50%, -50%)',
                                                 fontSize: '1.5rem',
                                                 fontWeight: 900,
-                                                color: '#9CA3AF',
-                                                opacity: 0.3,
+                                                color: '#EF4444',
+                                                opacity: 0.4,
                                                 pointerEvents: 'none'
                                             }}>
                                                 ×
@@ -319,8 +319,8 @@ const Calendar = () => {
                                                 transform: 'translate(-50%, -50%)',
                                                 fontSize: '1.5rem',
                                                 fontWeight: 900,
-                                                color: '#9CA3AF',
-                                                opacity: 0.3,
+                                                color: '#EF4444',
+                                                opacity: 0.4,
                                                 pointerEvents: 'none'
                                             }}>
                                                 ×

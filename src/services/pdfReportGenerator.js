@@ -1,5 +1,10 @@
 import { jsPDF } from 'jspdf';
 import dayjs from 'dayjs';
+import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
+import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
+
+dayjs.extend(isSameOrAfter);
+dayjs.extend(isSameOrBefore);
 
 /**
  * Enterprise-Grade PDF Reporting Engine for TAWASOL Leave Intelligence Tracker
