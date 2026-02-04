@@ -48,11 +48,13 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                             {isWeekend && (
                                 <Typography sx={{
                                     position: 'absolute',
-                                    fontSize: '0.9rem',
-                                    fontWeight: 900,
-                                    color: '#EF4444',
-                                    opacity: 0.4,
-                                    pointerEvents: 'none'
+                                    fontSize: '1.2rem',
+                                    fontWeight: 1000,
+                                    color: '#D32F2F', // Deep red
+                                    opacity: 0.9,
+                                    pointerEvents: 'none',
+                                    zIndex: 2,
+                                    textShadow: '0 0 1px rgba(211, 47, 47, 0.5)'
                                 }}>
                                     ×
                                 </Typography>
@@ -216,11 +218,12 @@ const Calendar = () => {
                                                 top: '50%',
                                                 left: '50%',
                                                 transform: 'translate(-50%, -50%)',
-                                                fontSize: '1.5rem',
+                                                fontSize: '1.8rem',
                                                 fontWeight: 900,
-                                                color: '#EF4444',
-                                                opacity: 0.4,
-                                                pointerEvents: 'none'
+                                                color: '#D32F2F', // Strong bold red
+                                                opacity: 0.8,
+                                                pointerEvents: 'none',
+                                                zIndex: 2
                                             }}>
                                                 ×
                                             </Typography>
@@ -317,11 +320,12 @@ const Calendar = () => {
                                                 top: '50%',
                                                 left: '50%',
                                                 transform: 'translate(-50%, -50%)',
-                                                fontSize: '1.5rem',
+                                                fontSize: '1.8rem',
                                                 fontWeight: 900,
-                                                color: '#EF4444',
-                                                opacity: 0.4,
-                                                pointerEvents: 'none'
+                                                color: '#D32F2F', // Strong bold red
+                                                opacity: 0.8,
+                                                pointerEvents: 'none',
+                                                zIndex: 2
                                             }}>
                                                 ×
                                             </Typography>
