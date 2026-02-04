@@ -262,6 +262,11 @@ export const AppProvider = ({ children }) => {
         return (isNaN(val) || val < 0) ? 1 : val;
     };
 
+    const isSuperUser = (user) => {
+        if (!user || !user.username) return false;
+        return user.username.toLowerCase() === 'zayed';
+    };
+
     const isHoliday = (date) => {
         if (!date || !Array.isArray(publicHolidays)) return false;
         const d = dayjs(date);
@@ -280,8 +285,11 @@ export const AppProvider = ({ children }) => {
         const end = dayjs(endDate);
 
         while (current.isSameOrBefore(end, 'day')) {
-            // Check if not weekend AND not a public holiday
-            if (![0, 6].includes(current.day()) && !isHoliday(current)) {
+            const dayOfWeek = current.day();
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+
+            // Exclude weekends AND public holidays
+            if (!isWeekend && !isHoliday(current)) {
                 count++;
             }
             current = current.add(1, 'day');
@@ -496,6 +504,7 @@ export const AppProvider = ({ children }) => {
             isAdminMode,
             setIsAdminMode,
             isMasterAuthenticated,
+            isSuperUser,
             syncStatus,
             refreshData: () => {
                 setIsLoading(true);

@@ -94,7 +94,7 @@ const theme = createTheme({
 const Header = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { isAdminMode, logout, currentUser } = useAppContext();
+    const { isAdminMode, logout, currentUser, isSuperUser } = useAppContext();
 
     const handleLogout = () => {
         logout();
@@ -107,6 +107,8 @@ const Header = () => {
         { label: 'Team Visibility', value: '/team-visibility' },
         ...(isAdminMode ? [
             { label: 'Analytics', value: '/analytics' },
+        ] : []),
+        ...(isSuperUser(currentUser) ? [
             { label: 'Employees', value: '/employees' },
             { label: 'Users', value: '/users' },
             { label: 'Leave Types', value: '/leave-types' },
@@ -170,7 +172,7 @@ const Footer = () => (
 );
 
 const AppContent = () => {
-    const { isMasterAuthenticated, isLoading, isAdminMode, currentUser, changePassword } = useAppContext();
+    const { isMasterAuthenticated, isLoading, isAdminMode, currentUser, changePassword, isSuperUser } = useAppContext();
     const [pwdDialogOpen, setPwdDialogOpen] = useState(false);
     const [newPwd, setNewPwd] = useState('');
     const [confirmPwd, setConfirmPwd] = useState('');
@@ -214,9 +216,9 @@ const AppContent = () => {
                     <Route path="/calendar" element={<Calendar />} />
                     <Route path="/team-visibility" element={<TeamVisibility />} />
                     <Route path="/analytics" element={<Analytics />} />
-                    <Route path="/employees" element={isAdminMode ? <EmployeeManagement /> : <Dashboard />} />
-                    <Route path="/users" element={isAdminMode ? <UserManagement /> : <Dashboard />} />
-                    <Route path="/leave-types" element={isAdminMode ? <LeaveTypes /> : <Dashboard />} />
+                    <Route path="/employees" element={isSuperUser(currentUser) ? <EmployeeManagement /> : <Dashboard />} />
+                    <Route path="/users" element={isSuperUser(currentUser) ? <UserManagement /> : <Dashboard />} />
+                    <Route path="/leave-types" element={isSuperUser(currentUser) ? <LeaveTypes /> : <Dashboard />} />
                     <Route path="*" element={<Dashboard />} />
                 </Routes>
             </Container>

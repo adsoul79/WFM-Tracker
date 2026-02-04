@@ -32,7 +32,7 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                     const holiday = typeof isHoliday === 'function' && isHoliday(day);
 
                     return (
-                        <Grid item xs={1.714} key={day.format('YYYY-MM-DD')} sx={{ 
+                        <Grid item xs={1.714} key={day.format('YYYY-MM-DD')} sx={{
                             textAlign: 'center',
                             bgcolor: hasLeave ? 'primary.light' : (holiday ? 'warning.light' : 'transparent'),
                             borderRadius: '2px',
@@ -42,8 +42,8 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                             justifyContent: 'center',
                             border: day.isSame(dayjs(), 'day') ? '1px solid #4F46E5' : 'none'
                         }}>
-                            <Typography variant="caption" sx={{ 
-                                fontSize: '0.7rem', 
+                            <Typography variant="caption" sx={{
+                                fontSize: '0.7rem',
                                 fontWeight: (hasLeave || holiday) ? 700 : 400,
                                 color: hasLeave ? 'white' : (holiday ? 'warning.dark' : 'textPrimary')
                             }}>
@@ -98,7 +98,7 @@ const Calendar = () => {
                     </Typography>
                     <Typography variant="body2" color="textSecondary">Schedule Overview</Typography>
                 </Box>
-                
+
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     {viewMode === 'year' && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -132,8 +132,8 @@ const Calendar = () => {
                     <Grid container spacing={4}>
                         {monthsInYear.map(month => (
                             <Grid item xs={12} sm={6} md={4} lg={3} key={month.format('MM')}>
-                                <MonthMiniGrid 
-                                    month={month} 
+                                <MonthMiniGrid
+                                    month={month}
                                     leaveRecords={leaveRecords}
                                     employees={employees}
                                     getLeaveColor={getLeaveColor}
@@ -192,6 +192,22 @@ const Calendar = () => {
                                         }}>
                                             {day.format('D')}
                                         </Typography>
+                                        {/* Weekend Marker */}
+                                        {[0, 6].includes(day.day()) && (
+                                            <Typography sx={{
+                                                position: 'absolute',
+                                                top: '50%',
+                                                left: '50%',
+                                                transform: 'translate(-50%, -50%)',
+                                                fontSize: '1.5rem',
+                                                fontWeight: 900,
+                                                color: '#9CA3AF',
+                                                opacity: 0.3,
+                                                pointerEvents: 'none'
+                                            }}>
+                                                ×
+                                            </Typography>
+                                        )}
 
                                         <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                                             {(typeof isHoliday === 'function' && isHoliday(day)) && (
@@ -277,6 +293,22 @@ const Calendar = () => {
                                         }}>
                                             {day.format('D')}
                                         </Typography>
+                                        {/* Weekend Marker */}
+                                        {[0, 6].includes(day.day()) && (
+                                            <Typography sx={{
+                                                position: 'absolute',
+                                                top: '50%',
+                                                left: '50%',
+                                                transform: 'translate(-50%, -50%)',
+                                                fontSize: '1.5rem',
+                                                fontWeight: 900,
+                                                color: '#9CA3AF',
+                                                opacity: 0.3,
+                                                pointerEvents: 'none'
+                                            }}>
+                                                ×
+                                            </Typography>
+                                        )}
 
                                         <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                                             {(typeof isHoliday === 'function' && isHoliday(day)) && (

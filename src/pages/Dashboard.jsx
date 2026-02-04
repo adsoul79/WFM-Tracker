@@ -123,12 +123,37 @@ const Dashboard = () => {
         return '#DC2626';
     };
 
-    const handleAddLeave = () => {
+    const handleAddLeave = async () => {
         if (checkLeaveOverlap(selectedEmp.id, newLeave.startDate, newLeave.endDate)) {
             alert('This employee already has leave booked for this period. Please choose different dates.');
             return;
         }
         addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate);
+
+        // Send Teams notification (async, non-blocking)
+        try {
+            const response = await fetch('/api/notify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    employeeName: selectedEmp.name,
+                    leaveType: newLeave.type,
+                    startDate: newLeave.startDate,
+                    endDate: newLeave.endDate
+                })
+            });
+
+            if (response.ok) {
+                console.log('[Teams] Notification sent successfully');
+            } else {
+                const error = await response.json();
+                console.warn('[Teams] Notification failed:', error);
+            }
+        } catch (error) {
+            console.error('[Teams] Notification error:', error);
+            // Don't block UI on notification failure
+        }
+
         setNewLeave({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') });
         setOpenAddLeave(false);
     };

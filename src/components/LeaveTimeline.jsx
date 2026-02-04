@@ -6,7 +6,6 @@ import { useAppContext } from '../context/AppContext';
 const LeaveTimeline = ({ employees, leaveRecords }) => {
     const { leaveTypes } = useAppContext();
     const [viewMode, setViewMode] = useState('month');
-    const [showInactive, setShowInactive] = useState(false);
 
     const getLeaveColor = (leaveType) => {
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
@@ -19,6 +18,9 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
             return [today];
         } else if (viewMode === 'week') {
             return Array.from({ length: 7 }, (_, i) => today.add(i, 'day'));
+        } else if (viewMode === '90days') {
+            // 90 days timeline
+            return Array.from({ length: 90 }, (_, i) => today.add(i, 'day'));
         } else {
             // month - show next 30 days
             return Array.from({ length: 30 }, (_, i) => today.add(i, 'day'));
@@ -51,16 +53,6 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>Team Leave Timeline</Typography>
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     <ToggleButtonGroup
-                        value={showInactive ? 'all' : 'active'}
-                        exclusive
-                        onChange={(e, val) => val && setShowInactive(val === 'all')}
-                        size="small"
-                        color="primary"
-                    >
-                        <ToggleButton value="active" sx={{ textTransform: 'none', fontWeight: 600 }}>Active Only</ToggleButton>
-                        <ToggleButton value="all" sx={{ textTransform: 'none', fontWeight: 600 }}>Show All</ToggleButton>
-                    </ToggleButtonGroup>
-                    <ToggleButtonGroup
                         value={viewMode}
                         exclusive
                         onChange={(e, newMode) => newMode && setViewMode(newMode)}
@@ -69,6 +61,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                         <ToggleButton value="day">Day</ToggleButton>
                         <ToggleButton value="week">Week</ToggleButton>
                         <ToggleButton value="month">30 Days</ToggleButton>
+                        <ToggleButton value="90days">90 Days</ToggleButton>
                     </ToggleButtonGroup>
                 </Box>
             </Box>
@@ -108,7 +101,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
                     {/* Employee Rows */}
                     {employees
-                        .filter(e => showInactive || e.status !== 'Inactive')
+                        .filter(e => e.status !== 'Inactive') // Always show active employees only
                         .filter(emp => {
                             // Only show employees who have leave in the current range
                             return leaveRecords.some(l => {
