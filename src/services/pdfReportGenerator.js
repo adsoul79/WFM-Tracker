@@ -34,6 +34,37 @@ class PDFReportGenerator {
         };
     }
 
+    // Helper: Check if date is a public holiday
+    isHoliday(date) {
+        const publicHolidays = this.data.publicHolidays || [];
+        const d = dayjs(date);
+        return publicHolidays.some(h => {
+            if (!h.startDate || !h.endDate) return false;
+            const start = dayjs(h.startDate);
+            const end = dayjs(h.endDate);
+            return d.isSameOrAfter(start, 'day') && d.isSameOrBefore(end, 'day');
+        });
+    }
+
+    // Helper: Calculate used days excluding weekends and holidays
+    calculateUsedDays(startDate, endDate) {
+        let count = 0;
+        let current = dayjs(startDate);
+        const end = dayjs(endDate);
+
+        while (current.isSameOrBefore(end, 'day')) {
+            const dayOfWeek = current.day();
+            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+
+            // Exclude weekends AND public holidays
+            if (!isWeekend && !this.isHoliday(current)) {
+                count++;
+            }
+            current = current.add(1, 'day');
+        }
+        return count;
+    }
+
     // Helper: Set font
     setFont(size, style = 'normal', family = 'helvetica') {
         this.doc.setFont(family, style);
@@ -601,7 +632,8 @@ class PDFReportGenerator {
                 }
 
                 const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-                const days = dayjs(leave.endDate).diff(dayjs(leave.startDate), 'day') + 1;
+                // Use calculateUsedDays to exclude weekends and holidays
+                const days = this.calculateUsedDays(leave.startDate, leave.endDate);
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);
