@@ -264,7 +264,9 @@ export const AppProvider = ({ children }) => {
 
     const isSuperUser = (user) => {
         if (!user || !user.username) return false;
-        return user.username.toLowerCase() === 'zayed';
+        // Check for both 'zayed' and 'zayed.aljeaidi' to be flexible
+        const username = user.username.toLowerCase();
+        return username === 'zayed' || username === 'zayed.aljeaidi';
     };
 
     const isHoliday = (date) => {

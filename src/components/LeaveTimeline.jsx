@@ -69,10 +69,10 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                 <Box sx={{ minWidth: Math.max(800, getDaysRange.length * 30) }}>
                     {/* Header Row */}
                     <Grid container>
-                        <Grid item xs={3} sx={{ p: 1.5, borderBottom: '1px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB' }}>
+                        <Grid item xs={viewMode === '90days' ? 2 : 3} sx={{ p: 1.5, borderBottom: '1px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB' }}>
                             <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Employee</Typography>
                         </Grid>
-                        <Grid item xs={9} sx={{ display: 'flex', borderBottom: '1px solid #E5E7EB' }}>
+                        <Grid item xs={viewMode === '90days' ? 10 : 9} sx={{ display: 'flex', borderBottom: '1px solid #E5E7EB' }}>
                             {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => (
                                 <Box
                                     key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
@@ -119,10 +119,10 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
                             return (
                                 <Grid container key={emp.id}>
-                                    <Grid item xs={3} sx={{ p: 1.5, borderBottom: '1px solid #F3F4F6', borderRight: '1px solid #E5E7EB', bgcolor: '#FAFAFA' }}>
+                                    <Grid item xs={viewMode === '90days' ? 2 : 3} sx={{ p: 1.5, borderBottom: '1px solid #F3F4F6', borderRight: '1px solid #E5E7EB', bgcolor: '#FAFAFA' }}>
                                         <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>{emp.name}</Typography>
                                     </Grid>
-                                    <Grid item xs={9} sx={{ display: 'flex', borderBottom: '1px solid #F3F4F6', position: 'relative' }}>
+                                    <Grid item xs={viewMode === '90days' ? 10 : 9} sx={{ display: 'flex', borderBottom: '1px solid #F3F4F6', position: 'relative' }}>
                                         {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => {
                                             const leaveInfo = getLeaveInfo(emp, day);
                                             const isLeave = !!leaveInfo;

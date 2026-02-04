@@ -30,6 +30,7 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                         return day.isSame(start, 'day') || day.isAfter(start, 'day') && day.isBefore(end.add(1, 'day'), 'day');
                     });
                     const holiday = typeof isHoliday === 'function' && isHoliday(day);
+                    const isWeekend = [0, 6].includes(day.day()); // Sunday = 0, Saturday = 6
 
                     return (
                         <Grid item xs={1.714} key={day.format('YYYY-MM-DD')} sx={{
@@ -40,12 +41,28 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: day.isSame(dayjs(), 'day') ? '1px solid #4F46E5' : 'none'
+                            border: day.isSame(dayjs(), 'day') ? '1px solid #4F46E5' : 'none',
+                            position: 'relative'
                         }}>
+                            {/* Weekend Marker */}
+                            {isWeekend && (
+                                <Typography sx={{
+                                    position: 'absolute',
+                                    fontSize: '0.9rem',
+                                    fontWeight: 900,
+                                    color: '#9CA3AF',
+                                    opacity: 0.3,
+                                    pointerEvents: 'none'
+                                }}>
+                                    ×
+                                </Typography>
+                            )}
                             <Typography variant="caption" sx={{
                                 fontSize: '0.7rem',
                                 fontWeight: (hasLeave || holiday) ? 700 : 400,
-                                color: hasLeave ? 'white' : (holiday ? 'warning.dark' : 'textPrimary')
+                                color: hasLeave ? 'white' : (holiday ? 'warning.dark' : 'textPrimary'),
+                                position: 'relative',
+                                zIndex: 1
                             }}>
                                 {day.format('D')}
                             </Typography>
