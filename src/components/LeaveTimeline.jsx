@@ -27,6 +27,40 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
         }
     }, [viewMode]);
 
+    // Calculate month groups for header
+    const monthGroups = useMemo(() => {
+        if (!getDaysRange || getDaysRange.length === 0) return [];
+
+        const groups = [];
+        let currentMonth = null;
+        let currentGroup = null;
+
+        getDaysRange.forEach((day, index) => {
+            const monthKey = day.format('YYYY-MM');
+
+            if (monthKey !== currentMonth) {
+                if (currentGroup) {
+                    groups.push(currentGroup);
+                }
+                currentGroup = {
+                    month: day.format('MMMM YYYY'),
+                    monthKey: monthKey,
+                    startIndex: index,
+                    days: 1
+                };
+                currentMonth = monthKey;
+            } else {
+                currentGroup.days++;
+            }
+        });
+
+        if (currentGroup) {
+            groups.push(currentGroup);
+        }
+
+        return groups;
+    }, [getDaysRange]);
+
     if (!leaveRecords || leaveRecords.length === 0) {
         return (
             <Paper sx={{ p: 4, textAlign: 'center', bgcolor: '#F9FAFB', borderRadius: '12px' }}>
@@ -67,35 +101,70 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
             </Box>
             <Box sx={{ overflowX: 'auto' }}>
                 <Box sx={{ minWidth: Math.max(800, getDaysRange.length * 30) }}>
-                    {/* Header Row */}
+                    {/* Month Header Row */}
+                    <Grid container>
+                        <Grid item xs={viewMode === '90days' ? 2 : 3} sx={{ borderBottom: '2px solid #E5E7EB', bgcolor: '#F9FAFB' }} />
+                        <Grid item xs={viewMode === '90days' ? 10 : 9} sx={{ display: 'flex', borderBottom: '2px solid #E5E7EB' }}>
+                            {monthGroups.map((group, idx) => (
+                                <Box
+                                    key={group.monthKey}
+                                    sx={{
+                                        flex: group.days,
+                                        textAlign: 'center',
+                                        py: 1.5,
+                                        px: 1,
+                                        bgcolor: idx % 2 === 0 ? '#FAFBFC' : '#F3F4F6',
+                                        borderRight: idx < monthGroups.length - 1 ? '2px solid #4F46E5' : 'none',
+                                        minWidth: group.days * (viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30)
+                                    }}
+                                >
+                                    <Typography variant="caption" sx={{
+                                        fontWeight: 700,
+                                        fontSize: '0.8rem',
+                                        color: '#4F46E5',
+                                        letterSpacing: '0.5px'
+                                    }}>
+                                        {group.month}
+                                    </Typography>
+                                </Box>
+                            ))}
+                        </Grid>
+                    </Grid>
+
+                    {/* Day Header Row */}
                     <Grid container>
                         <Grid item xs={viewMode === '90days' ? 2 : 3} sx={{ p: 1.5, borderBottom: '1px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB' }}>
                             <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Employee</Typography>
                         </Grid>
                         <Grid item xs={viewMode === '90days' ? 10 : 9} sx={{ display: 'flex', borderBottom: '1px solid #E5E7EB' }}>
-                            {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => (
-                                <Box
-                                    key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
-                                    sx={{
-                                        flex: 1,
-                                        textAlign: 'center',
-                                        p: 1,
-                                        borderRight: '1px solid #F3F4F6',
-                                        minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
-                                        bgcolor: [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
-                                        position: 'relative'
-                                    }}
-                                >
-                                    <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', display: 'block' }}>
-                                        {day.format('D')}
-                                    </Typography>
-                                    {viewMode !== 'day' && (
-                                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'textSecondary', display: 'block' }}>
-                                            {day.format('ddd')}
+                            {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day, index) => {
+                                const isMonthStart = index === 0 || day.format('YYYY-MM') !== getDaysRange[index - 1].format('YYYY-MM');
+
+                                return (
+                                    <Box
+                                        key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
+                                        sx={{
+                                            flex: 1,
+                                            textAlign: 'center',
+                                            p: 1,
+                                            borderRight: '1px solid #F3F4F6',
+                                            borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
+                                            minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
+                                            bgcolor: [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
+                                            position: 'relative'
+                                        }}
+                                    >
+                                        <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', display: 'block' }}>
+                                            {day.format('D')}
                                         </Typography>
-                                    )}
-                                </Box>
-                            ))}
+                                        {viewMode !== 'day' && (
+                                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'textSecondary', display: 'block' }}>
+                                                {day.format('ddd')}
+                                            </Typography>
+                                        )}
+                                    </Box>
+                                );
+                            })}
                         </Grid>
                     </Grid>
 
@@ -123,11 +192,12 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                         <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem' }}>{emp.name}</Typography>
                                     </Grid>
                                     <Grid item xs={viewMode === '90days' ? 10 : 9} sx={{ display: 'flex', borderBottom: '1px solid #F3F4F6', position: 'relative' }}>
-                                        {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day) => {
+                                        {(Array.isArray(getDaysRange) ? getDaysRange : []).map((day, index) => {
                                             const leaveInfo = getLeaveInfo(emp, day);
                                             const isLeave = !!leaveInfo;
                                             const leaveColor = leaveInfo ? getLeaveColor(leaveInfo.type) : 'transparent';
                                             const leaveType = leaveInfo ? (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveInfo.type) : null;
+                                            const isMonthStart = index === 0 || day.format('YYYY-MM') !== getDaysRange[index - 1].format('YYYY-MM');
 
                                             return (
                                                 <Tooltip
@@ -151,6 +221,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                         sx={{
                                                             flex: 1,
                                                             borderRight: '1px solid #F3F4F6',
+                                                            borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
                                                             minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                                             height: 40,
                                                             bgcolor: isLeave ? leaveColor : 'transparent',
