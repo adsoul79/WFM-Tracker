@@ -51,19 +51,28 @@ class PDFReportGenerator {
         });
     }
 
-    // Helper: Calculate used days excluding weekends and holidays
-    calculateUsedDays(startDate, endDate) {
+    // Helper: Calculate used days based on employee type
+    calculateUsedDays(startDate, endDate, employeeType) {
+        if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
         const end = dayjs(endDate);
+        if (!current.isValid() || !end.isValid()) return 0;
+
+        // Categorize by type
+        const type = employeeType ? String(employeeType).trim() : 'Full-Time';
 
         while (current.isSameOrBefore(end, 'day')) {
-            const dayOfWeek = current.day();
-            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
-
-            // Exclude weekends AND public holidays
-            if (!isWeekend && !this.isHoliday(current)) {
+            if (type === 'Outsource') {
+                // Outsource: Count all calendar days
                 count++;
+            } else {
+                // Full-Time / Default: Exclude weekends and public holidays
+                const dayOfWeek = current.day();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+                if (!isWeekend && !this.isHoliday(current)) {
+                    count++;
+                }
             }
             current = current.add(1, 'day');
         }
@@ -637,8 +646,8 @@ class PDFReportGenerator {
                 }
 
                 const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-                // Use calculateUsedDays to exclude weekends and holidays
-                const days = this.calculateUsedDays(leave.startDate, leave.endDate);
+                // Use calculateUsedDays with employee type for correct counting
+                const days = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);

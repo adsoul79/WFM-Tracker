@@ -39,8 +39,7 @@ const LeaveTypes = () => {
             return;
         }
 
-        const isDeductible = Number(newType.deductionValue) > 0;
-        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, isDeductible, newType.deductionValue);
+        addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, newType.isDeductible, newType.deductionValue);
         setNewType({ name: '', code: '', color: '#F59E0B', isPaid: true, deductionValue: 1.0 });
         setOpenAdd(false);
     };
@@ -51,8 +50,7 @@ const LeaveTypes = () => {
             code: editType.code,
             color: editType.color,
             isPaid: editType.isPaid,
-            deductionValue: Number(editType.deductionValue),
-            isDeductible: Number(editType.deductionValue) > 0
+            isDeductible: editType.isDeductible
         });
         setOpenEdit(false);
     };
@@ -138,12 +136,32 @@ const LeaveTypes = () => {
                         sx={{ mt: 2 }}
                     />
                     <TextField
-                        fullWidth label="Deduction Value (Days)" margin="normal" type="number"
-                        inputProps={{ step: "0.01", min: "0" }}
-                        value={newType.deductionValue}
-                        onChange={(e) => setNewType({ ...newType, deductionValue: e.target.value })}
-                        helperText="How many days to deduct from balance per booked day (e.g. 1.0, 0.5)"
-                    />
+                        select
+                        fullWidth
+                        label="Deduct from Balance?"
+                        margin="normal"
+                        value={newType.isDeductible ? 'yes' : 'no'}
+                        onChange={(e) => setNewType({
+                            ...newType,
+                            isDeductible: e.target.value === 'yes',
+                            deductionValue: e.target.value === 'yes' ? 1.0 : 0
+                        })}
+                    >
+                        <MenuItem value="yes">Yes (Count from balance)</MenuItem>
+                        <MenuItem value="no">No (Don't count from balance)</MenuItem>
+                    </TextField>
+                    {newType.isDeductible && (
+                        <TextField
+                            fullWidth
+                            label="Deduction Multiplier"
+                            margin="normal"
+                            type="number"
+                            inputProps={{ step: "0.01", min: "0" }}
+                            value={newType.deductionValue}
+                            onChange={(e) => setNewType({ ...newType, deductionValue: e.target.value })}
+                            helperText="Standard is 1.0. Use 0.45 for Half Day."
+                        />
+                    )}
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setOpenAdd(false)}>Cancel</Button>
@@ -186,12 +204,32 @@ const LeaveTypes = () => {
                         sx={{ mt: 2 }}
                     />
                     <TextField
-                        fullWidth label="Deduction Value (Days)" margin="normal" type="number"
-                        inputProps={{ step: "0.01", min: "0" }}
-                        value={editType.deductionValue !== undefined ? editType.deductionValue : 1}
-                        onChange={(e) => setEditType({ ...editType, deductionValue: e.target.value })}
-                        helperText="How many days to deduct from balance per booked day (e.g. 1.0, 0.5)"
-                    />
+                        select
+                        fullWidth
+                        label="Deduct from Balance?"
+                        margin="normal"
+                        value={editType.isDeductible ? 'yes' : 'no'}
+                        onChange={(e) => setEditType({
+                            ...editType,
+                            isDeductible: e.target.value === 'yes',
+                            deductionValue: e.target.value === 'yes' ? (editType.deductionValue || 1.0) : 0
+                        })}
+                    >
+                        <MenuItem value="yes">Yes (Count from balance)</MenuItem>
+                        <MenuItem value="no">No (Don't count from balance)</MenuItem>
+                    </TextField>
+                    {editType.isDeductible && (
+                        <TextField
+                            fullWidth
+                            label="Deduction Multiplier"
+                            margin="normal"
+                            type="number"
+                            inputProps={{ step: "0.01", min: "0" }}
+                            value={editType.deductionValue !== undefined ? editType.deductionValue : 1}
+                            onChange={(e) => setEditType({ ...editType, deductionValue: e.target.value })}
+                            helperText="Standard is 1.0. Use 0.45 for Half Day."
+                        />
+                    )}
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setOpenEdit(false)}>Cancel</Button>

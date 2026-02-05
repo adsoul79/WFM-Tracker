@@ -181,6 +181,14 @@ const EmployeeManagement = () => {
                         onChange={(e) => setNewEmp({ ...newEmp, joinDate: e.target.value })}
                     />
                     <TextField
+                        select fullWidth label="Employee Type" margin="normal"
+                        value={newEmp.type}
+                        onChange={(e) => setNewEmp({ ...newEmp, type: e.target.value })}
+                    >
+                        <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
+                        <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
+                    </TextField>
+                    <TextField
                         fullWidth label="Annual Leave Entitlement" margin="normal" type="number"
                         inputProps={{ step: "0.01" }}
                         value={newEmp.entitlement}
@@ -217,6 +225,14 @@ const EmployeeManagement = () => {
                         value={editEmp.joinDate}
                         onChange={(e) => setEditEmp({ ...editEmp, joinDate: e.target.value })}
                     />
+                    <TextField
+                        select fullWidth label="Employee Type" margin="normal"
+                        value={editEmp.type}
+                        onChange={(e) => setEditEmp({ ...editEmp, type: e.target.value })}
+                    >
+                        <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
+                        <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
+                    </TextField>
                     <TextField
                         fullWidth label="Annual Leave Entitlement" margin="normal" type="number"
                         inputProps={{ step: "0.01" }}

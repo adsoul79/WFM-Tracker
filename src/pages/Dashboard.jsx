@@ -33,7 +33,8 @@ const Dashboard = () => {
     const today = dayjs();
     const lastWeek = today.subtract(7, 'days');
 
-    const isHolidayOrWeekend = (date) => {
+    const isHolidayOrWeekend = (date, employeeType = 'Full-Time') => {
+        if (employeeType === 'Outsource') return false; // Outsource includes weekends
         const d = dayjs(date);
         const dayOfWeek = d.day();
         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
@@ -45,9 +46,8 @@ const Dashboard = () => {
         const end = dayjs(l.endDate);
         if (!today.isAfter(start.subtract(1, 'day')) || !today.isBefore(end.add(1, 'day'))) return false;
 
-        const emp = employees.find(e => e.id === l.employeeId);
-        if (emp?.type === 'Outsource') return true;
-        return !isHolidayOrWeekend(today);
+        const emp = employees.find(e => String(e.id) === String(l.employeeId));
+        return !isHolidayOrWeekend(today, emp?.type);
     });
 
     const awayLastWeek = leaveRecords.filter(l => {
@@ -79,7 +79,7 @@ const Dashboard = () => {
 
         while (start.isBefore(end) || start.isSame(end)) {
             const d = start.format('YYYY-MM-DD');
-            const skip = emp?.type !== 'Outsource' && isHolidayOrWeekend(start);
+            const skip = isHolidayOrWeekend(start, emp?.type);
 
             if (!skip) {
                 dateCounts[d] = (dateCounts[d] || 0) + 1;
@@ -471,6 +471,18 @@ const Dashboard = () => {
                         <MenuItem value="Inactive">Inactive</MenuItem>
                     </TextField>
                     <TextField
+                        select
+                        fullWidth
+                        label="Employee Type"
+                        margin="normal"
+                        value={newEmp.type}
+                        onChange={(e) => setNewEmp({ ...newEmp, type: e.target.value })}
+                        sx={{ mb: 2 }}
+                    >
+                        <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
+                        <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
+                    </TextField>
+                    <TextField
                         fullWidth
                         label="Annual Leave Entitlement"
                         margin="normal"
@@ -522,6 +534,13 @@ const Dashboard = () => {
                     >
                         <MenuItem value="Active">Active</MenuItem>
                         <MenuItem value="Inactive">Inactive</MenuItem>
+                    </TextField>
+                    <TextField
+                        select fullWidth label="Employee Type" margin="normal"
+                        value={editEmp.type} onChange={(e) => setEditEmp({ ...editEmp, type: e.target.value })}
+                    >
+                        <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
+                        <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
                     </TextField>
                     <TextField
                         fullWidth label="Join Date" margin="normal" type="date"
