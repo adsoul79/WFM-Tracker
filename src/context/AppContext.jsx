@@ -185,12 +185,12 @@ export const AppProvider = ({ children }) => {
 
         let changed = false;
         const updatedEmployees = employees.map(emp => {
-            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
+            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => String(l.employeeId) === String(emp.id));
             const totalUsed = empLeaves.reduce((sum, leave) => {
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
                 if (!leaveType?.isDeductible) return sum;
                 const val = getDeductionValue(leaveType);
-                return sum + (calculateUsedDays(leave.startDate, leave.endDate) * val);
+                return sum + (calculateUsedDays(leave.startDate, leave.endDate, emp.type) * val);
             }, 0);
 
             if (emp.used !== totalUsed) {
@@ -362,18 +362,27 @@ export const AppProvider = ({ children }) => {
         });
     };
 
-    const calculateUsedDays = (startDate, endDate) => {
+    const calculateUsedDays = (startDate, endDate, employeeType) => {
+        if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
         const end = dayjs(endDate);
+        if (!current.isValid() || !end.isValid()) return 0;
+
+        // Categorize by type
+        const type = employeeType ? String(employeeType).trim() : 'Full-Time';
 
         while (current.isSameOrBefore(end, 'day')) {
-            const dayOfWeek = current.day();
-            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
-
-            // Exclude weekends AND public holidays
-            if (!isWeekend && !isHoliday(current)) {
+            if (type === 'Outsource') {
+                // Outsource: Count all calendar days
                 count++;
+            } else {
+                // Full-Time / Default: Exclude weekends and public holidays
+                const dayOfWeek = current.day();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+                if (!isWeekend && !isHoliday(current)) {
+                    count++;
+                }
             }
             current = current.add(1, 'day');
         }
