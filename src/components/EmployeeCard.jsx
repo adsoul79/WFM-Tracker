@@ -38,7 +38,7 @@ const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit,
             const monthEnd = month.endOf('month');
 
             const monthLeaves = leaveRecords.filter(l => {
-                if (l.employeeId !== employee.id) return false;
+                if (String(l.employeeId) !== String(employee.id)) return false;
                 const leaveStart = dayjs(l.startDate);
                 const leaveEnd = dayjs(l.endDate);
                 return (leaveStart.isBefore(monthEnd) || leaveStart.isSame(monthEnd)) &&

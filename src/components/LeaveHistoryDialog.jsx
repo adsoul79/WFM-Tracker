@@ -9,7 +9,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
 
     if (!employee) return null;
 
-    const employeeLeaves = leaveRecords.filter(l => l.employeeId === employee.id);
+    const employeeLeaves = leaveRecords.filter(l => String(l.employeeId) === String(employee.id));
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
@@ -39,7 +39,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                             </TableHead>
                             <TableBody>
                                 {employeeLeaves.map((leave) => {
-                                    const days = calculateUsedDays(leave.startDate, leave.endDate);
+                                    const days = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                                     const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
                                     const val = getDeductionValue(leaveType);
                                     const actualDays = Number((days * val).toFixed(2));

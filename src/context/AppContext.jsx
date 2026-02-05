@@ -181,19 +181,29 @@ export const AppProvider = ({ children }) => {
 
     // Auto-calculate used days for employees
     useEffect(() => {
-        if (isLoading || !Array.isArray(employees) || employees.length === 0) return;
+        if (isLoading || !Array.isArray(employees) || employees.length === 0) {
+            if (!isLoading) console.log('[AppContext] Skip calculation: employees empty');
+            return;
+        }
 
+        console.log('[AppContext] Recalculating used days...');
         let changed = false;
         const updatedEmployees = employees.map(emp => {
-            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
+            // Robust ID comparison (String conversion) to fix "zero used days" bug
+            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => String(l.employeeId) === String(emp.id));
+
             const totalUsed = empLeaves.reduce((sum, leave) => {
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
                 if (!leaveType?.isDeductible) return sum;
-                const val = getDeductionValue(leaveType);
-                return sum + (calculateUsedDays(leave.startDate, leave.endDate) * val);
+
+                const multiplier = Number(leaveType.deductionValue) || 0;
+                const days = calculateUsedDays(leave.startDate, leave.endDate, emp.type);
+
+                return sum + (days * multiplier);
             }, 0);
 
             if (emp.used !== totalUsed) {
+                console.log(`[AppContext] Updating ${emp.name}: ${emp.used} -> ${totalUsed}`);
                 changed = true;
                 return { ...emp, used: totalUsed };
             }
@@ -233,15 +243,15 @@ export const AppProvider = ({ children }) => {
         let amna = employees.find(e => e.name.toLowerCase().includes('amna'));
 
         if (amna) {
-            const amnaLeaves = leaveRecords.filter(l => l.employeeId === amna.id);
+            const amnaLeaves = leaveRecords.filter(l => String(l.employeeId) === String(amna.id));
             const targetLeave = amnaLeaves.find(l => l.startDate === '2026-03-16' && l.endDate === '2026-03-27');
 
             if (!targetLeave) {
                 console.log('[Data Repair] Creating missing leave record for Amna');
-                const newLeaveId = Date.now();
+                const newLeaveId = String(Date.now());
                 setLeaveRecords(prev => [...prev, {
                     id: newLeaveId,
-                    employeeId: amna.id,
+                    employeeId: String(amna.id),
                     type: 'Annual',
                     startDate: '2026-03-16',
                     endDate: '2026-03-27',
@@ -362,18 +372,27 @@ export const AppProvider = ({ children }) => {
         });
     };
 
-    const calculateUsedDays = (startDate, endDate) => {
+    const calculateUsedDays = (startDate, endDate, employeeType) => {
+        if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
         const end = dayjs(endDate);
+        if (!current.isValid() || !end.isValid()) return 0;
+
+        // Categorize by type (Default to Full-Time if not specified)
+        const type = employeeType ? String(employeeType).trim() : 'Full-Time';
 
         while (current.isSameOrBefore(end, 'day')) {
-            const dayOfWeek = current.day();
-            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
-
-            // Exclude weekends AND public holidays
-            if (!isWeekend && !isHoliday(current)) {
+            if (type === 'Outsource') {
+                // Outsource: Count all calendar days
                 count++;
+            } else {
+                // Full-Time: Exclude weekends and public holidays
+                const dayOfWeek = current.day();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+                if (!isWeekend && !isHoliday(current)) {
+                    count++;
+                }
             }
             current = current.add(1, 'day');
         }
@@ -386,7 +405,7 @@ export const AppProvider = ({ children }) => {
         const end = dayjs(endDate);
         if (!start.isValid() || !end.isValid()) return false;
         return leaveRecords.some(l => {
-            if (l.employeeId !== employeeId) return false;
+            if (String(l.employeeId) !== String(employeeId)) return false;
             const lStart = dayjs(l.startDate);
             const lEnd = dayjs(l.endDate);
             if (!lStart.isValid() || !lEnd.isValid()) return false;
@@ -398,7 +417,7 @@ export const AppProvider = ({ children }) => {
 
     const addEmployee = (name, entitlement, type, workPattern, joinDate, status) => {
         setEmployees([...employees, {
-            id: Date.now(),
+            id: String(Date.now()),
             name,
             entitlement: Number(entitlement),
             used: 0,
@@ -411,31 +430,33 @@ export const AppProvider = ({ children }) => {
     };
 
     const updateEmployee = (id, data) => {
-        setEmployees(employees.map(e => e.id === id ? { ...e, ...data } : e));
+        setEmployees(employees.map(e => String(e.id) === String(id) ? { ...e, ...data } : e));
     };
 
     const removeEmployee = (id) => {
-        setEmployees(employees.filter(e => e.id !== id));
-        setLeaveRecords(leaveRecords.filter(l => l.employeeId !== id));
+        setEmployees(employees.filter(e => String(e.id) !== String(id)));
+        setLeaveRecords(leaveRecords.filter(l => String(l.employeeId) !== String(id)));
     };
 
     const addLeave = (employeeId, type, startDate, endDate) => {
         const days = calculateUsedDays(startDate, endDate);
         const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-        setLeaveRecords([...leaveRecords, { id: Date.now(), employeeId, type, startDate, endDate, status }]);
+        const strEmployeeId = String(employeeId);
+        setLeaveRecords([...leaveRecords, { id: String(Date.now()), employeeId: strEmployeeId, type, startDate, endDate, status }]);
 
         const leaveType = leaveTypes.find(t => t.code === type);
         if (leaveType?.isDeductible) {
             const val = getDeductionValue(leaveType);
             setEmployees(employees.map(e =>
-                e.id === employeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
+                String(e.id) === strEmployeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
             ));
         }
     };
 
     const updateLeave = (id, data) => {
+        const strId = String(id);
         setLeaveRecords(leaveRecords.map(l => {
-            if (l.id === id) {
+            if (String(l.id) === strId) {
                 const updated = { ...l, ...data };
                 if (data.startDate) {
                     updated.status = dayjs(data.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
@@ -448,7 +469,8 @@ export const AppProvider = ({ children }) => {
     };
 
     const removeLeave = (id) => {
-        const leave = leaveRecords.find(l => l.id === id);
+        const strId = String(id);
+        const leave = leaveRecords.find(l => String(l.id) === strId);
         if (leave) {
             const days = calculateUsedDays(leave.startDate, leave.endDate);
             const leaveType = leaveTypes.find(t => t.code === leave.type);
@@ -456,11 +478,11 @@ export const AppProvider = ({ children }) => {
             if (leaveType?.isDeductible) {
                 const val = getDeductionValue(leaveType);
                 setEmployees(employees.map(e =>
-                    e.id === leave.employeeId ? { ...e, used: Math.max(0, (e.used || 0) - (days * val)) } : e
+                    String(e.id) === String(leave.employeeId) ? { ...e, used: Math.max(0, (e.used || 0) - (days * val)) } : e
                 ));
             }
         }
-        setLeaveRecords(leaveRecords.filter(l => l.id !== id));
+        setLeaveRecords(leaveRecords.filter(l => String(l.id) !== strId));
     };
 
     const addHoliday = (name, startDate, endDate) => {

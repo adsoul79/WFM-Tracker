@@ -71,7 +71,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
     const getLeaveInfo = (emp, day) => {
         return (Array.isArray(leaveRecords) ? leaveRecords : [])
-            .filter(l => l.employeeId === emp.id)
+            .filter(l => String(l.employeeId) === String(emp.id))
             .find(l => {
                 const start = dayjs(l.startDate);
                 const end = dayjs(l.endDate);
@@ -176,7 +176,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                         .filter(emp => {
                             // Only show employees who have leave in the current range
                             return leaveRecords.some(l => {
-                                if (l.employeeId !== emp.id) return false;
+                                if (String(l.employeeId) !== String(emp.id)) return false;
                                 const start = dayjs(l.startDate);
                                 const end = dayjs(l.endDate);
                                 return getDaysRange.some(day =>
@@ -186,7 +186,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                             });
                         })
                         .map((emp) => {
-                            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => l.employeeId === emp.id);
+                            const empLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => String(l.employeeId) === String(emp.id));
 
                             return (
                                 <Grid container key={emp.id}>
