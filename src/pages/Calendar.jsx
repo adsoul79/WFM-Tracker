@@ -88,9 +88,9 @@ const Calendar = () => {
     const startDay = startOfMonth.day(); // 0 for Sunday, 6 for Saturday
 
     // Week view logic
-    const startOfWeek = dayjs().startOf('week'); // Default to current week for now
+    const startOfWeek = dayjs().startOf('week').add(1, 'day'); // Force Monday start
     const daysInWeek = Array.from({ length: 7 }, (_, i) => startOfWeek.add(i, 'day'));
-    const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     // Year view logic
     const monthsInYear = Array.from({ length: 12 }, (_, i) => dayjs().year(selectedYear).month(i));
@@ -105,8 +105,9 @@ const Calendar = () => {
         return type ? type.name : leaveType;
     };
 
-    // Padding for the start of the week
-    const padding = Array.from({ length: startDay }, (_, i) => i);
+    // Padding for the start of the week (Monday = 1)
+    const paddingCount = (startDay + 6) % 7;
+    const padding = Array.from({ length: paddingCount }, (_, i) => i);
 
     return (
         <Box>
@@ -164,7 +165,7 @@ const Calendar = () => {
                 ) : viewMode === 'month' ? (
                     <>
                         <Grid container sx={{ borderBottom: '1px solid #E5E7EB', pb: 1, mb: 1 }}>
-                            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
                                 <Grid item xs={1.714} key={day} sx={{ textAlign: 'center' }}>
                                     <Typography variant="caption" sx={{ fontWeight: 700, color: 'textSecondary' }}>{day}</Typography>
                                 </Grid>

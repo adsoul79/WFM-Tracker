@@ -114,8 +114,9 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                         py: 1.5,
                                         px: 1,
                                         bgcolor: idx % 2 === 0 ? '#FAFBFC' : '#F3F4F6',
-                                        borderRight: idx < monthGroups.length - 1 ? '2px solid #4F46E5' : 'none',
-                                        minWidth: group.days * (viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30)
+                                        borderLeft: idx > 0 ? '2px solid #4F46E5' : 'none',
+                                        minWidth: group.days * (viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30),
+                                        boxSizing: 'border-box'
                                     }}
                                 >
                                     <Typography variant="caption" sx={{
