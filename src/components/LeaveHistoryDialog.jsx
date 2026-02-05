@@ -29,43 +29,41 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                         <Table size="small">
                             <TableHead>
                                 <TableRow>
-                                    <TableCell><strong>Type</strong></TableCell>
-                                    <TableCell><strong>Start Date</strong></TableCell>
-                                    <TableCell><strong>End Date</strong></TableCell>
-                                    <TableCell><strong>Days</strong></TableCell>
-                                    <TableCell><strong>Status</strong></TableCell>
-                                    {isAdminMode && <TableCell align="right"><strong>Actions</strong></TableCell>}
+                                    <TableCell sx={{ fontWeight: 800 }}>Type</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }}>Start Date</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }}>End Date</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }} align="center">Duration</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }} align="center">Deduction</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }}>Status</TableCell>
+                                    {isAdminMode && <TableCell sx={{ fontWeight: 800 }} align="right">Actions</TableCell>}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {employeeLeaves.map((leave) => {
-                                    const days = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
-                                    const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
-                                    const val = getDeductionValue(leaveType);
-                                    const actualDays = Number((days * val).toFixed(2));
-                                    const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-                                    const statusTag = (
-                                        <Box sx={{
-                                            px: 1,
-                                            py: 0.5,
-                                            borderRadius: '4px',
-                                            display: 'inline-block',
-                                            fontSize: '0.75rem',
-                                            fontWeight: 700,
-                                            textTransform: 'uppercase',
-                                            bgcolor: status === 'Approved' ? '#DEF7EC' : '#E1EFFE',
-                                            color: status === 'Approved' ? '#03543F' : '#1E429F'
-                                        }}>
-                                            {status}
-                                        </Box>
-                                    );
+                                    const lType = leaveTypes.find(t => String(t.code).toUpperCase() === String(leave.type).toUpperCase());
+                                    const isDeductible = lType?.isDeductible !== false;
+                                    const multiplier = lType ? getDeductionValue(lType) : 1;
+                                    const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
+                                    const deductedDays = isDeductible ? Number((rawDays * multiplier).toFixed(2)) : 0;
+
                                     return (
                                         <TableRow key={leave.id}>
-                                            <TableCell>{leave.type}</TableCell>
+                                            <TableCell sx={{ fontWeight: 700 }}>{leave.type}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell>{dayjs(leave.endDate).format('DD/MM/YYYY')}</TableCell>
-                                            <TableCell>{actualDays}</TableCell>
-                                            <TableCell>{statusTag}</TableCell>
+                                            <TableCell align="center" sx={{ fontWeight: 600 }}>{rawDays} d</TableCell>
+                                            <TableCell align="center" sx={{ color: isDeductible ? 'error.main' : 'text.disabled', fontWeight: 600 }}>
+                                                {isDeductible ? deductedDays : '-'}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Chip
+                                                    label={leave.status}
+                                                    size="small"
+                                                    color={leave.status === 'APPROVED' ? 'success' : 'primary'}
+                                                    variant={leave.status === 'APPROVED' ? 'fade' : 'outlined'}
+                                                    sx={{ fontWeight: 700, fontSize: '0.65rem' }}
+                                                />
+                                            </TableCell>
                                             {isAdminMode && (
                                                 <TableCell align="right">
                                                     <Button size="small" onClick={() => onEditLeave(leave)}>Edit</Button>

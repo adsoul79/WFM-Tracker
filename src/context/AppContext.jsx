@@ -72,11 +72,10 @@ export const AppProvider = ({ children }) => {
     ];
 
     const defaultLeaveTypes = [
-        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true, deductionValue: 1, color: '#F59E0B' },
-        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false, deductionValue: 0, color: '#EF4444' },
-        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false, deductionValue: 0, color: '#8B5CF6' },
-        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45, color: '#F59E0B' },
-        { id: 5, name: 'Official Participation/Visit', code: 'Official', isPaid: true, isDeductible: false, deductionValue: 0, color: '#10B981' }
+        { id: '1', name: 'Annual', code: 'ANNUAL', entitlement: 30, color: '#4F46E5', isDeductible: true, deductionValue: 1 },
+        { id: '2', name: 'Sick', code: 'SICK', entitlement: 15, color: '#EF4444', isDeductible: false, deductionValue: 0 },
+        { id: '3', name: 'Half Day', code: 'HALF', entitlement: 0, color: '#10B981', isDeductible: true, deductionValue: 0.45 },
+        { id: '4', name: 'Public Holiday', code: 'HOLIDAY', entitlement: 0, color: '#F59E0B', isDeductible: false, deductionValue: 0 }
     ];
 
     const defaultHolidays = [
@@ -285,19 +284,40 @@ export const AppProvider = ({ children }) => {
             dataChanged = true;
         }
 
-        // 3. Migrate any Blue (#4F46E5) leave types to Orange (#F59E0B)
-        const blueColor = '#4F46E5';
-        const orangeColor = '#F59E0B';
-        const updatedLeaveTypesList = (Array.isArray(leaveTypes) ? leaveTypes : []).map(lt => {
-            if (lt.color === blueColor || !lt.color) {
+        // 3. Migrate Leave Record codes and Leave Type codes to canonical forms
+        const canonicalTypes = {
+            'annual': 'ANNUAL',
+            'sick': 'SICK',
+            'half day': 'HALF',
+            'half': 'HALF',
+            'hd': 'HALF',
+            'holiday': 'HOLIDAY',
+            'public holiday': 'HOLIDAY',
+            'official': 'OFFICIAL',
+            'wfh': 'WFH'
+        };
+
+        const updatedRecords = leaveRecords.map(l => {
+            const lower = String(l.type).toLowerCase();
+            if (canonicalTypes[lower] && l.type !== canonicalTypes[lower]) {
                 dataChanged = true;
-                return { ...lt, color: orangeColor };
+                return { ...l, type: canonicalTypes[lower] };
+            }
+            return l;
+        });
+
+        const updatedLeaveTypes = leaveTypes.map(lt => {
+            const lower = String(lt.code).toLowerCase();
+            if (canonicalTypes[lower] && lt.code !== canonicalTypes[lower]) {
+                dataChanged = true;
+                return { ...lt, code: canonicalTypes[lower] };
             }
             return lt;
         });
 
         if (dataChanged) {
-            setLeaveTypes(updatedLeaveTypesList);
+            setLeaveRecords(updatedRecords);
+            setLeaveTypes(updatedLeaveTypes);
         }
     }, [isLoading]);
 
@@ -343,13 +363,20 @@ export const AppProvider = ({ children }) => {
 
     const getDeductionValue = (leaveType) => {
         if (!leaveType) return 1;
-        // Forced safe fallback for Half Day if value is missing or invalid
-        if (leaveType.code === 'Half Day') {
+
+        // Standardize code check (Case-insensitive)
+        const code = String(leaveType.code || '').toLowerCase();
+
+        // Forced safe fallback for variations of "Half Day" if value is missing or invalid
+        if (code === 'half day' || code === 'half' || code === 'hd') {
             const val = Number(leaveType.deductionValue);
             return (isNaN(val) || val <= 0) ? 0.45 : val;
         }
-        // Normal fallback for others
+
+        // Normal retrieval for other types
         const val = Number(leaveType.deductionValue);
+        // If isDeductible is false, we technically shouldn't call this, 
+        // but if we do, return 0 or the value if it's explicitly set for some reason.
         return (isNaN(val) || val < 0) ? 1 : val;
     };
 
