@@ -37,6 +37,15 @@ const TeamVisibility = () => {
             return dayjs(today).isBetween(start, end, 'day', '[]');
         });
 
+        const leaveToday = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+            if (!dayjs(today).isAfter(start.subtract(1, 'day')) || !dayjs(today).isBefore(end.add(1, 'day'))) return false;
+
+            // Check if this leave belongs to one of our active employees
+            return employees.some(emp => String(emp.id) === String(l.employeeId));
+        });
+
         const awayThisWeek = leaveRecords.filter(l => {
             const start = dayjs(l.startDate);
             const end = dayjs(l.endDate);
@@ -67,7 +76,7 @@ const TeamVisibility = () => {
             upcomingLeaves,
             totalEmployees: activeEmployees.length,
             availableToday: activeEmployees.length - awayToday.filter(l =>
-                activeEmployees.some(emp => emp.id === l.employeeId)
+                activeEmployees.some(emp => String(emp.id) === String(l.employeeId))
             ).length
         };
     }, [leaveRecords, employees]);
@@ -212,7 +221,7 @@ const TeamVisibility = () => {
                                 </Grid>
                             ) : (
                                 (Array.isArray(analytics.upcomingLeaves) ? analytics.upcomingLeaves : []).map(leave => {
-                                    const employee = (Array.isArray(employees) ? employees : []).find(emp => emp.id === leave.employeeId);
+                                    const employee = (Array.isArray(employees) ? employees : []).find(emp => String(emp.id) === String(leave.employeeId));
                                     return (
                                         <Grid item xs={12} sm={6} md={4} key={leave.id}>
                                             <Card variant="outlined">

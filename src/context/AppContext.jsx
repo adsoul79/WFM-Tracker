@@ -532,14 +532,15 @@ export const AppProvider = ({ children }) => {
             alert("Cannot delete the last user.");
             return;
         }
-        setUsers(users.filter(u => u.id !== id));
+        setUsers(users.filter(u => String(u.id) !== String(id)));
     };
 
     const changePassword = (userId, newPassword) => {
-        const updatedUsers = users.map(u => u.id === userId ? { ...u, password: newPassword, mustChangePassword: false } : u);
+        const strUserId = String(userId);
+        const updatedUsers = users.map(u => String(u.id) === strUserId ? { ...u, password: newPassword, mustChangePassword: false } : u);
         setUsers(updatedUsers);
 
-        if (currentUser && currentUser.id === userId) {
+        if (currentUser && String(currentUser.id) === strUserId) {
             const updatedUser = { ...currentUser, password: newPassword, mustChangePassword: false };
             setCurrentUser(updatedUser);
             localStorage.setItem('currentUser', JSON.stringify(updatedUser));

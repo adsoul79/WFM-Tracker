@@ -21,7 +21,7 @@ const SmartAlertsPanel = () => {
 
         if (tomorrowLeaves.length > 0) {
             const shiftTeamLeaves = tomorrowLeaves.filter(l => {
-                const emp = employees.find(e => e.id === l.employeeId);
+                const emp = employees.find(e => String(e.id) === String(l.employeeId));
                 return emp?.workPattern === 'Shift';
             });
 
@@ -31,7 +31,7 @@ const SmartAlertsPanel = () => {
                     severity: 'warning',
                     title: `Tomorrow: ${shiftTeamLeaves.length} ${shiftTeamLeaves.length === 1 ? 'person' : 'people'} on leave (Critical team)`,
                     description: shiftTeamLeaves.map(l => {
-                        const emp = (Array.isArray(employees) ? employees : []).find(e => e.id === l.employeeId);
+                        const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
                         return emp?.name;
                     }).filter(Boolean).join(', '),
                     icon: <Warning />
@@ -42,7 +42,7 @@ const SmartAlertsPanel = () => {
                     severity: 'info',
                     title: `Tomorrow: ${tomorrowLeaves.length} ${tomorrowLeaves.length === 1 ? 'person' : 'people'} on leave`,
                     description: tomorrowLeaves.map(l => {
-                        const emp = (Array.isArray(employees) ? employees : []).find(e => e.id === l.employeeId);
+                        const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
                         return emp?.name;
                     }).filter(Boolean).join(', '),
                     icon: <Info />
@@ -70,7 +70,7 @@ const SmartAlertsPanel = () => {
 
         outsourceEmployees.forEach(emp => {
             const monthlyLeaves = leaveRecords.filter(l => {
-                if (l.employeeId !== emp.id) return false;
+                if (String(l.employeeId) !== String(emp.id)) return false;
                 const leaveMonth = dayjs(l.startDate).format('YYYY-MM');
                 return leaveMonth === currentMonth;
             });

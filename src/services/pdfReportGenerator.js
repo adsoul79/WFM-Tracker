@@ -550,10 +550,10 @@ class PDFReportGenerator {
     // AGENT SPECIFIC REPORT - NEW
     generateAgentReport(employeeId) {
         try {
-            const employee = this.data.employees.find(e => e.id === employeeId);
+            const employee = this.data.employees.find(e => String(e.id) === String(employeeId));
             if (!employee) throw new Error('Employee not found');
 
-            const employeeLeaves = this.data.leaveRecords.filter(l => l.employeeId === employeeId);
+            const employeeLeaves = this.data.leaveRecords.filter(l => String(l.employeeId) === String(employeeId));
 
             // Cover / Header
             this.doc.setFillColor(...this.colors.primary);

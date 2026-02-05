@@ -243,7 +243,7 @@ const Calendar = () => {
                                                 </Typography>
                                             )}
                                             {dayLeaves.map(leave => {
-                                                const emp = (Array.isArray(employees) ? employees : []).find(e => e.id === leave.employeeId);
+                                                const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(leave.employeeId));
                                                 return (
                                                     <Chip
                                                         key={leave.id}
@@ -345,7 +345,7 @@ const Calendar = () => {
                                                 </Typography>
                                             )}
                                             {dayLeaves.map(leave => {
-                                                const emp = (Array.isArray(employees) ? employees : []).find(e => e.id === leave.employeeId);
+                                                const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(leave.employeeId));
                                                 return (
                                                     <Chip
                                                         key={leave.id}

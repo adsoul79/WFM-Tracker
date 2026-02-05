@@ -211,7 +211,7 @@ const Analytics = () => {
         const risks = [];
 
         employees.forEach(emp => {
-            const empLeaves = filteredData.filteredRecords.filter(l => l.employeeId === emp.id);
+            const empLeaves = filteredData.filteredRecords.filter(l => String(l.employeeId) === String(emp.id));
             const totalLeaveDays = empLeaves.reduce((total, leave) => {
                 const start = dayjs(leave.startDate);
                 const end = dayjs(leave.endDate);

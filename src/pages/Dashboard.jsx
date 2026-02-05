@@ -55,13 +55,13 @@ const Dashboard = () => {
         const end = dayjs(l.endDate);
         if (!lastWeek.isAfter(start.subtract(1, 'day')) || !lastWeek.isBefore(end.add(1, 'day'))) return false;
 
-        const emp = employees.find(e => e.id === l.employeeId);
+        const emp = employees.find(e => String(e.id) === String(l.employeeId));
         if (emp?.type === 'Outsource') return true;
         return !isHolidayOrWeekend(lastWeek);
     });
 
     const awayNames = (Array.isArray(awayToday) ? awayToday : [])
-        .map(l => (Array.isArray(employees) ? employees : []).find(e => e.id === l.employeeId)?.name)
+        .map(l => (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId))?.name)
         .filter(Boolean)
         .join(', ') || 'Nobody';
     const awayTrend = awayLastWeek.length > 0 ? Math.round(((awayToday.length - awayLastWeek.length) / awayLastWeek.length) * 100) : 0;
@@ -75,7 +75,7 @@ const Dashboard = () => {
     leaveRecords.forEach(l => {
         let start = dayjs(l.startDate);
         const end = dayjs(l.endDate);
-        const emp = employees.find(e => e.id === l.employeeId);
+        const emp = employees.find(e => String(e.id) === String(l.employeeId));
 
         while (start.isBefore(end) || start.isSame(end)) {
             const d = start.format('YYYY-MM-DD');
@@ -107,7 +107,7 @@ const Dashboard = () => {
             if (emp.type === 'Outsource') {
                 const currentMonth = today.format('YYYY-MM');
                 const monthlyLeaves = leaveRecords.filter(l => {
-                    if (l.employeeId !== emp.id) return false;
+                    if (String(l.employeeId) !== String(emp.id)) return false;
                     return dayjs(l.startDate).format('YYYY-MM') === currentMonth;
                 });
                 if (monthlyLeaves.length >= 5) count++;
@@ -294,7 +294,7 @@ const Dashboard = () => {
                         onClick={() => {
                             if (awayToday.length > 0) {
                                 const names = awayToday.map(l => {
-                                    const emp = employees.find(e => e.id === l.employeeId);
+                                    const emp = employees.find(e => String(e.id) === String(l.employeeId));
                                     return emp?.name;
                                 }).filter(Boolean).join('\n');
                                 alert(`Employees away today:\n${names}`);

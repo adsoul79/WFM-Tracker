@@ -82,7 +82,7 @@ export const generateDummyLeaveData = (employees, leaveTypes) => {
 
             // Don't create overlapping leaves
             const hasOverlap = leaveRecords.some(lr => {
-                if (lr.employeeId !== employee.id) return false;
+                if (String(lr.employeeId) !== String(employee.id)) return false;
                 const lrStart = dayjs(lr.startDate);
                 const lrEnd = dayjs(lr.endDate);
                 return (startDate.isSameOrBefore(lrEnd) && endDate.isSameOrAfter(lrStart));
@@ -146,7 +146,7 @@ export const updateEmployeeUsedDays = (employees, leaveRecords, leaveTypes, publ
     };
 
     return employees.map(emp => {
-        const empLeaves = leaveRecords.filter(lr => lr.employeeId === emp.id);
+        const empLeaves = leaveRecords.filter(lr => String(lr.employeeId) === String(emp.id));
         const deductibleLeaves = empLeaves.filter(lr => lr.type === 'Annual');
 
         const totalUsed = deductibleLeaves.reduce((sum, leave) => {
