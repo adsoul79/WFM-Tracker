@@ -210,6 +210,78 @@ export const AppProvider = ({ children }) => {
         }
     }, [leaveRecords, leaveTypes, publicHolidays, isLoading]);
 
+    // Data Repair Effect: Fix Amna's Leave and PRUNE incorrectly set holidays
+    useEffect(() => {
+        if (isLoading) return;
+
+        let dataChanged = false;
+
+        // 1. Remove any holiday on March 23, 2026
+        const targetHolidayDate = '2026-03-23';
+        const filteredHolidays = publicHolidays.filter(h => {
+            const isTarget = dayjs(h.startDate).isSame(targetHolidayDate, 'day') ||
+                (dayjs(targetHolidayDate).isSameOrAfter(h.startDate) && dayjs(targetHolidayDate).isSameOrBefore(h.endDate));
+            if (isTarget) {
+                console.log(`[Data Repair] Pruning holiday: ${h.name} (${h.startDate} - ${h.endDate})`);
+                dataChanged = true;
+                return false;
+            }
+            return true;
+        });
+
+        if (dataChanged) {
+            setPublicHolidays(filteredHolidays);
+        }
+
+        // 2. Ensure Amna Al Zubaidi exists and her leave is correctly recorded
+        const amnaName = 'Amna Al Zubaidi';
+        let amna = employees.find(e => e.name.toLowerCase().includes('amna'));
+
+        if (amna) {
+            const amnaLeaves = leaveRecords.filter(l => l.employeeId === amna.id);
+            const targetLeave = amnaLeaves.find(l => l.startDate === '2026-03-16' && l.endDate === '2026-03-27');
+
+            if (!targetLeave) {
+                console.log('[Data Repair] Creating missing leave record for Amna');
+                const newLeaveId = Date.now();
+                setLeaveRecords(prev => [...prev, {
+                    id: newLeaveId,
+                    employeeId: amna.id,
+                    type: 'Annual',
+                    startDate: '2026-03-16',
+                    endDate: '2026-03-27',
+                    status: 'Approved'
+                }]);
+                dataChanged = true;
+            }
+        } else {
+            // If Amna doesn't exist, create her (optional safety check)
+            console.log('[Data Repair] Amna not found, creating record');
+            const newAmnaId = Date.now();
+            setEmployees(prev => [...prev, {
+                id: newAmnaId,
+                name: 'Amna Al Zubaidi',
+                role: 'Employee',
+                entitlement: 33,
+                used: 0,
+                type: 'Full-Time',
+                workPattern: '5-day',
+                joinDate: '2026-01-15',
+                status: 'Active'
+            }]);
+            setLeaveRecords(prev => [...prev, {
+                id: Date.now() + 1,
+                employeeId: newAmnaId,
+                type: 'Annual',
+                startDate: '2026-03-16',
+                endDate: '2026-03-27',
+                status: 'Approved'
+            }]);
+            dataChanged = true;
+        }
+
+    }, [isLoading]);
+
     useEffect(() => {
         if (isLoading || import.meta.env.DEV) return;
 
