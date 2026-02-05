@@ -130,13 +130,8 @@ export const AppProvider = ({ children }) => {
             }, 2000);
 
             try {
-                if (import.meta.env.DEV) {
-                    loadFromLocalStorage();
-                    setIsLoading(false);
-                    setSyncStatus('local-only');
-                    clearTimeout(timeout);
-                    return;
-                }
+                const isDev = import.meta.env.DEV;
+                if (isDev) console.log('Checking Cloud Storage...');
 
                 setSyncStatus('syncing');
                 const res = await fetch('/api/storage');
@@ -297,7 +292,7 @@ export const AppProvider = ({ children }) => {
     }, [isLoading]);
 
     useEffect(() => {
-        if (isLoading || import.meta.env.DEV) return;
+        if (isLoading) return;
 
         localStorage.setItem('employees', JSON.stringify(employees));
         localStorage.setItem('leaveRecords', JSON.stringify(leaveRecords));
