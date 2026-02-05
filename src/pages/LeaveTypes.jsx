@@ -12,7 +12,7 @@ const LeaveTypes = () => {
     const [newType, setNewType] = useState({
         name: '',
         code: '',
-        color: '#4F46E5',
+        color: '#F59E0B',
         isPaid: true,
         deductionValue: 1.0
     });
@@ -21,7 +21,7 @@ const LeaveTypes = () => {
         id: null,
         name: '',
         code: '',
-        color: '#4F46E5',
+        color: '#F59E0B',
         isPaid: true,
         deductionValue: 1.0
     });
@@ -41,7 +41,7 @@ const LeaveTypes = () => {
 
         const isDeductible = Number(newType.deductionValue) > 0;
         addLeaveType(newType.name, newType.code, newType.color, newType.isPaid, isDeductible, newType.deductionValue);
-        setNewType({ name: '', code: '', color: '#4F46E5', isPaid: true, deductionValue: 1.0 });
+        setNewType({ name: '', code: '', color: '#F59E0B', isPaid: true, deductionValue: 1.0 });
         setOpenAdd(false);
     };
 

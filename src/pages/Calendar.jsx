@@ -97,7 +97,7 @@ const Calendar = () => {
 
     const getLeaveColor = (leaveType) => {
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
-        return type ? type.color : '#4F46E5';
+        return type ? type.color : '#F59E0B';
     };
 
     const getLeaveTypeName = (leaveType) => {

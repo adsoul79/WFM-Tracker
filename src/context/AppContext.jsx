@@ -72,11 +72,11 @@ export const AppProvider = ({ children }) => {
     ];
 
     const defaultLeaveTypes = [
-        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true, deductionValue: 1 },
-        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false, deductionValue: 0 },
-        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false, deductionValue: 0 },
-        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45 },
-        { id: 5, name: 'Official Participation/Visit', code: 'Official', isPaid: true, isDeductible: false, deductionValue: 0 }
+        { id: 1, name: 'Annual Leave', code: 'Annual', isPaid: true, isDeductible: true, deductionValue: 1, color: '#F59E0B' },
+        { id: 2, name: 'Sick Leave', code: 'Sick', isPaid: true, isDeductible: false, deductionValue: 0, color: '#EF4444' },
+        { id: 3, name: 'WFH', code: 'WFH', isPaid: true, isDeductible: false, deductionValue: 0, color: '#8B5CF6' },
+        { id: 4, name: 'Half Day', code: 'Half Day', isPaid: true, isDeductible: true, deductionValue: 0.45, color: '#F59E0B' },
+        { id: 5, name: 'Official Participation/Visit', code: 'Official', isPaid: true, isDeductible: false, deductionValue: 0, color: '#10B981' }
     ];
 
     const defaultHolidays = [
@@ -280,6 +280,20 @@ export const AppProvider = ({ children }) => {
             dataChanged = true;
         }
 
+        // 3. Migrate any Blue (#4F46E5) leave types to Orange (#F59E0B)
+        const blueColor = '#4F46E5';
+        const orangeColor = '#F59E0B';
+        const updatedLeaveTypesList = (Array.isArray(leaveTypes) ? leaveTypes : []).map(lt => {
+            if (lt.color === blueColor || !lt.color) {
+                dataChanged = true;
+                return { ...lt, color: orangeColor };
+            }
+            return lt;
+        });
+
+        if (dataChanged) {
+            setLeaveTypes(updatedLeaveTypesList);
+        }
     }, [isLoading]);
 
     useEffect(() => {

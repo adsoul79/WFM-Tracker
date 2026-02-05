@@ -163,7 +163,7 @@ const Header = () => {
 const Footer = () => (
     <Box sx={{ py: 6, textAlign: 'center', borderTop: '1px solid #e2e8f0', mt: 'auto', bgcolor: 'white' }}>
         <Typography variant="body2" sx={{ fontWeight: 600, color: '#64748b' }}>
-            Created by Zayed Al Jeaidi 2026
+            Built by Zayed Al Jeaidi 2026
         </Typography>
         <Typography variant="caption" sx={{ mt: 1, display: 'block', opacity: 0.8, fontWeight: 700, letterSpacing: '1px', color: '#64748b' }}>
             TAWASOL - WORKFORCE INTELLIGENCE TRACKER v1.0

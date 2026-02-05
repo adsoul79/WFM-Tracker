@@ -256,7 +256,7 @@ const LandingPage = () => {
                                     }}
                                 />
                                 <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.75rem', display: 'block', fontWeight: 600 }}>
-                                    Made with ❤️ by Zayed Al Jeaidi 2026
+                                    Built with ❤️ by Zayed Al Jeaidi 2026
                                 </Typography>
                             </Box>
                         </Paper>

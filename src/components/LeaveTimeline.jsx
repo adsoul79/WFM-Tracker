@@ -9,7 +9,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
     const getLeaveColor = (leaveType) => {
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
-        return type?.color || '#4F46E5';
+        return type?.color || '#F59E0B';
     };
 
     const getDaysRange = useMemo(() => {
