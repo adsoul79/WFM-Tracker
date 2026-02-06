@@ -487,11 +487,30 @@ export const AppProvider = ({ children }) => {
         const days = calculateUsedDays(startDate, endDate);
         const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
         const strEmployeeId = String(employeeId);
+
+        // Find employee name for notification
+        const emp = employees.find(e => String(e.id) === strEmployeeId);
+        const leaveTypeObj = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === type);
+        const leaveTypeName = leaveTypeObj ? leaveTypeObj.name : type;
+
         setLeaveRecords([...leaveRecords, { id: String(Date.now()), employeeId: strEmployeeId, type, startDate, endDate, status }]);
 
-        const leaveType = leaveTypes.find(t => t.code === type);
-        if (leaveType?.isDeductible) {
-            const val = getDeductionValue(leaveType);
+        // Trigger Teams Notification (Server-side proxy)
+        if (emp) {
+            fetch('/api/notify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    employeeName: emp.name,
+                    leaveType: `${leaveTypeName} Leave`,
+                    startDate,
+                    endDate
+                })
+            }).catch(err => console.warn('[Teams Notify] Failed to trigger notification:', err));
+        }
+
+        if (leaveTypeObj?.isDeductible) {
+            const val = getDeductionValue(leaveTypeObj);
             setEmployees(employees.map(e =>
                 String(e.id) === strEmployeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
             ));

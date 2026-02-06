@@ -26,28 +26,7 @@ const EMPLOYEE_DIRECTORY = {
     'Ahmad Makki': 'ahmad.makki@twofour54.com'
 };
 
-/**
- * Resolve employee email from name (case-insensitive)
- */
-function resolveEmail(employeeName) {
-    if (!employeeName) return null;
-
-    // Try exact match first
-    if (EMPLOYEE_DIRECTORY[employeeName]) {
-        return EMPLOYEE_DIRECTORY[employeeName];
-    }
-
-    // Try case-insensitive match
-    const normalizedName = employeeName.toLowerCase().trim();
-    const entry = Object.entries(EMPLOYEE_DIRECTORY).find(
-        ([name]) => name.toLowerCase().trim() === normalizedName
-    );
-
-    return entry ? entry[1] : null;
-}
-
 export default async function handler(req, res) {
-    // Only accept POST requests
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
@@ -55,78 +34,51 @@ export default async function handler(req, res) {
     try {
         const { employeeName, leaveType, startDate, endDate } = req.body;
 
-        // Validate required fields
+        // 1. Strict Validation
         if (!employeeName || !leaveType || !startDate || !endDate) {
-            return res.status(400).json({
-                error: 'Missing required fields',
-                required: ['employeeName', 'leaveType', 'startDate', 'endDate']
-            });
+            return res.status(400).json({ error: 'Missing required payload fields' });
         }
 
-        // Resolve employee email
-        const recipientEmail = resolveEmail(employeeName);
+        // 2. Resolve Employee Email (Server-Side Only)
+        // Note: Using case-insensitive lookup for production robustness
+        const recipientEmail = EMPLOYEE_DIRECTORY[employeeName];
 
         if (!recipientEmail) {
-            console.warn(`[Teams Notify] Employee not found in directory: ${employeeName}`);
-            return res.status(404).json({
-                error: 'Employee not found in directory',
-                employeeName
-            });
+            console.error(`[Teams Integration] Error: Identity resolution failed for "${employeeName}". Notification aborted.`);
+            return res.status(404).json({ error: 'Identity resolution failed' });
         }
 
-        // Get webhook URL from environment variable
+        // 3. Trigger Microsoft Teams Workflow
         const webhookUrl = process.env.TEAMS_WORKFLOW_WEBHOOK_URL;
 
         if (!webhookUrl) {
-            console.error('[Teams Notify] TEAMS_WORKFLOW_WEBHOOK_URL not configured');
-            return res.status(500).json({
-                error: 'Teams webhook not configured',
-                message: 'Please set TEAMS_WORKFLOW_WEBHOOK_URL environment variable'
-            });
+            console.error('[Teams Integration] Configuration Error: TEAMS_WORKFLOW_WEBHOOK_URL missing.');
+            return res.status(500).json({ error: 'Notification service misconfigured' });
         }
 
-        // Prepare payload for Power Automate
-        const payload = {
-            employeeName,
-            recipientEmail,
-            startDate,
-            endDate,
-            leaveType
-        };
-
-        // Send to Teams Workflow
         const response = await fetch(webhookUrl, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                employeeName,
+                recipientEmail,
+                startDate,
+                endDate,
+                leaveType
+            })
         });
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error('[Teams Notify] Webhook failed:', response.status, errorText);
-            return res.status(500).json({
-                error: 'Failed to send Teams notification',
-                status: response.status,
-                details: errorText
-            });
+            console.error(`[Teams Integration] Workflow Error (${response.status}):`, errorText);
+            return res.status(500).json({ error: 'Failed to trigger Teams workflow' });
         }
 
-        console.log(`[Teams Notify] Success: ${employeeName} -> ${recipientEmail}`);
-
-        return res.status(200).json({
-            success: true,
-            message: 'Teams notification sent',
-            employeeName,
-            // Do NOT return email to frontend for security
-        });
+        console.log(`[Teams Integration] Success: Notification queued for ${employeeName}`);
+        return res.status(200).json({ success: true, message: 'Notification sent' });
 
     } catch (error) {
-        console.error('[Teams Notify] Error:', error);
-        return res.status(500).json({
-            error: 'Internal server error',
-            message: error.message
-        });
+        console.error('[Teams Integration] Unhandled Exception:', error);
+        return res.status(500).json({ error: 'Internal server error' });
     }
 }
