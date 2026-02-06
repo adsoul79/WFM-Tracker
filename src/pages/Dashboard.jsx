@@ -9,6 +9,7 @@ import ManagerQuickActions from '../components/ManagerQuickActions';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
+import PDFReportGenerator from '../services/pdfReportGenerator';
 import { generateDummyEmployees, generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
 
 const Dashboard = () => {
@@ -199,23 +200,6 @@ const Dashboard = () => {
         XLSX.writeFile(workbook, "Tawasol_Leave_Tracker_Export.xlsx");
     };
 
-    const handleGeneratePDFReport = () => {
-        try {
-            const reportData = {
-                employees,
-                leaveRecords,
-                leaveTypes,
-                publicHolidays,
-                reportPeriod: dayjs().format('MMMM YYYY')
-            };
-
-            const generator = new PDFReportGenerator(reportData);
-            generator.generate();
-        } catch (error) {
-            console.error('Error generating PDF report:', error);
-            alert(`Error generating PDF report: ${error.message}. Please check the console for details.`);
-        }
-    };
 
     const handleDownloadAgentReport = (employee) => {
         try {
@@ -356,29 +340,6 @@ const Dashboard = () => {
                         }}
                     >
                         Generate Test Data
-                    </Button>
-                )}
-                {isAdminMode && (
-                    <Button
-                        variant="contained"
-                        color="primary"
-                        startIcon={<PictureAsPdf />}
-                        onClick={handleGeneratePDFReport}
-                        sx={{
-                            borderRadius: '8px',
-                            textTransform: 'none',
-                            fontWeight: 700,
-                            px: 3,
-                            py: 1.5,
-                            boxShadow: '0 2px 8px rgba(79, 70, 229, 0.3)',
-                            '&:hover': {
-                                boxShadow: '0 4px 12px rgba(79, 70, 229, 0.4)',
-                                transform: 'translateY(-2px)'
-                            },
-                            transition: 'all 0.2s ease'
-                        }}
-                    >
-                        Generate PDF Report
                     </Button>
                 )}
             </Box>
