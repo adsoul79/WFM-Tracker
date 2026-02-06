@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Calendar from './pages/Calendar';
 import TeamVisibility from './pages/TeamVisibility';
 import Analytics from './pages/Analytics';
+import Reports from './pages/Reports';
 import EmployeeManagement from './pages/EmployeeManagement';
 import LeaveTypes from './pages/LeaveTypes';
 import UserManagement from './pages/UserManagement';
@@ -107,6 +108,7 @@ const Header = () => {
         { label: 'Team Visibility', value: '/team-visibility' },
         ...(isAdminMode ? [
             { label: 'Analytics', value: '/analytics' },
+            { label: 'Reports', value: '/reports' },
         ] : []),
         ...(isSuperUser(currentUser) ? [
             { label: 'Employees', value: '/employees' },
@@ -216,6 +218,7 @@ const AppContent = () => {
                     <Route path="/calendar" element={<Calendar />} />
                     <Route path="/team-visibility" element={<TeamVisibility />} />
                     <Route path="/analytics" element={<Analytics />} />
+                    <Route path="/reports" element={<Reports />} />
                     <Route path="/employees" element={isSuperUser(currentUser) ? <EmployeeManagement /> : <Dashboard />} />
                     <Route path="/users" element={isSuperUser(currentUser) ? <UserManagement /> : <Dashboard />} />
                     <Route path="/leave-types" element={isSuperUser(currentUser) ? <LeaveTypes /> : <Dashboard />} />

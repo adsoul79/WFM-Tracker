@@ -1,16 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { Grid, Typography, Box, Paper, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, MenuItem, Divider, FormControl, InputLabel, Select, DialogContentText, Chip } from '@mui/material';
-import { PictureAsPdf, DataObject, CloudDone, CloudSync, CloudOff, SyncProblem } from '@mui/icons-material';
+import { DataObject, CloudDone, CloudSync, CloudOff, SyncProblem } from '@mui/icons-material';
 import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
-import SmartAlertsPanel from '../components/SmartAlertsPanel';
 import ManagerQuickActions from '../components/ManagerQuickActions';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
-import PDFReportGenerator from '../services/pdfReportGenerator';
 import { generateDummyEmployees, generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
 
 const Dashboard = () => {
@@ -289,9 +287,9 @@ const Dashboard = () => {
                 </Box>
             </Box>
 
-            {/* KPI Section - Enhanced */}
+            {/* KPI Section - Operational Only */}
             <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} sm={6} md={3}>
+                <Grid item xs={12} sm={6}>
                     <KPICard
                         title="Away Today"
                         value={awayToday.length}
@@ -310,37 +308,15 @@ const Dashboard = () => {
                         }}
                     />
                 </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="Peak Absence Day"
-                        value={peakDay === 'N/A' ? 'N/A' : dayjs(peakDay).format('DD/MM')}
-                        subtitle={`${peakDayPercent}% of team`}
-                        color="#9333EA"
-                    />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="Team Coverage"
-                        value={`${teamCoverage}%`}
-                        subtitle="Available staff"
-                        color={getCoverageColor()}
-                        trend={coverageTrend}
-                    />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="Alert Status"
-                        value={alertStatus}
-                        subtitle={policyRisks > 0 ? `${policyRisks} policy risk${policyRisks > 1 ? 's' : ''}` : 'All clear'}
-                        color={alertColor}
-                    />
+                <Grid item xs={12} sm={6}>
+                    <Paper sx={{ p: 3, height: '100%', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#F8FAFC' }}>
+                        <Typography variant="body2" color="textSecondary" sx={{ fontWeight: 600 }}>
+                            Operational Dashboard: Unified Reports available in the <Typography component="span" color="primary" sx={{ fontWeight: 800 }}>Reports</Typography> tab.
+                        </Typography>
+                    </Paper>
                 </Grid>
             </Grid>
 
-            {/* Smart Alerts Panel */}
-            <Box sx={{ mb: 4 }}>
-                <SmartAlertsPanel />
-            </Box>
 
             {/* Manager Quick Actions */}
             <Box sx={{ mb: 4 }}>

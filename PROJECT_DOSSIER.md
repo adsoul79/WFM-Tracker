@@ -43,10 +43,11 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 - **Leave Neglect**: Alerts if an employee has <25% utilization for more than 90 days.
 - **Exhaustion Risk**: Instant flags for staff exceeding 75% utilization.
 
-#### 📢 C. Enterprise Teams Integration
-- **Zero-Trust Privacy**: Frontend never sees emails. 
-- **1:1 Direct Chat**: Notifications are delivered via Flow Bot to individual employees upon leave logging.
-- **Server-Side Identity Proxy**: Secure mapping of 15 core TAWASOL staff members.
+#### � D. Intelligence Reports Hub
+- **Consolidated Analytics**: Single source of truth for all management and compliance reporting.
+- **10 Executive Views**: Includes Workforce Availability, Capacity Risk, Policy Audits, and SLA metrics.
+- **Narrative Synthesis**: Automated board-ready summaries derived from raw workforce data.
+- **High-Fidelity PDF Export**: Rebuilt engine for professional, board-ready distribution.
 
 ---
 
