@@ -32,36 +32,38 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                     <TableCell sx={{ fontWeight: 800 }}>Type</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }}>Start Date</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }}>End Date</TableCell>
-                                    <TableCell sx={{ fontWeight: 800 }} align="center">Duration</TableCell>
-                                    <TableCell sx={{ fontWeight: 800 }} align="center">Deduction</TableCell>
-                                    <TableCell sx={{ fontWeight: 800 }}>Status</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }} align="center">Days</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }} align="center">Status</TableCell>
                                     {isAdminMode && <TableCell sx={{ fontWeight: 800 }} align="right">Actions</TableCell>}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {employeeLeaves.map((leave) => {
                                     const lType = leaveTypes.find(t => String(t.code).toUpperCase() === String(leave.type).toUpperCase());
-                                    const isDeductible = lType?.isDeductible !== false;
                                     const multiplier = lType ? getDeductionValue(lType) : 1;
                                     const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
-                                    const deductedDays = isDeductible ? Number((rawDays * multiplier).toFixed(2)) : 0;
+                                    const actualDays = Number((rawDays * multiplier).toFixed(2));
 
                                     return (
                                         <TableRow key={leave.id}>
-                                            <TableCell sx={{ fontWeight: 700 }}>{leave.type}</TableCell>
+                                            <TableCell sx={{ fontWeight: 700 }}>{String(leave.type).toUpperCase()}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell>{dayjs(leave.endDate).format('DD/MM/YYYY')}</TableCell>
-                                            <TableCell align="center" sx={{ fontWeight: 600 }}>{rawDays} d</TableCell>
-                                            <TableCell align="center" sx={{ color: isDeductible ? 'error.main' : 'text.disabled', fontWeight: 600 }}>
-                                                {isDeductible ? deductedDays : '-'}
-                                            </TableCell>
-                                            <TableCell>
+                                            <TableCell align="center" sx={{ fontWeight: 600 }}>{actualDays}</TableCell>
+                                            <TableCell align="center">
                                                 <Chip
-                                                    label={leave.status}
+                                                    label={String(leave.status).toUpperCase()}
                                                     size="small"
-                                                    color={leave.status === 'APPROVED' ? 'success' : 'primary'}
-                                                    variant={leave.status === 'APPROVED' ? 'fade' : 'outlined'}
-                                                    sx={{ fontWeight: 700, fontSize: '0.65rem' }}
+                                                    sx={{
+                                                        fontWeight: 900,
+                                                        fontSize: '0.65rem',
+                                                        letterSpacing: '0.05em',
+                                                        borderRadius: '6px',
+                                                        bgcolor: String(leave.status).toUpperCase() === 'APPROVED' ? '#DEF7EC' : '#E1EFFE',
+                                                        color: String(leave.status).toUpperCase() === 'APPROVED' ? '#03543F' : '#1E429F',
+                                                        height: '24px',
+                                                        '& .MuiChip-label': { px: 1.5 }
+                                                    }}
                                                 />
                                             </TableCell>
                                             {isAdminMode && (
