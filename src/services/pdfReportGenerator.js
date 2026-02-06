@@ -268,6 +268,91 @@ class PDFReportGenerator {
         this.addFooter();
     }
 
+    // STRATEGIC RISK ANALYSIS - Lone Resource & Redundancy
+    generateStrategicRiskAnalysis() {
+        this.newPage();
+        this.addTitle('Strategic Risk Analysis', 'Lone resource vulnerabilities and redundancy gaps');
+
+        const employees = this.data.employees || [];
+        const records = this.data.leaveRecords || [];
+        const roles = [...new Set(employees.map(e => e.role || 'Unknown'))];
+
+        // 1. Lone Resource Identification
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('A. Lone Resource Exposure (Critical)', this.margin, this.currentY);
+        this.currentY += 8;
+
+        const loneResources = roles.filter(role => employees.filter(e => e.role === role).length === 1);
+
+        if (loneResources.length > 0) {
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            const loneText = "The following roles are governed by a single asset. Any absence in these functions results in a complete operational blackout:";
+            const lines = this.doc.splitTextToSize(loneText, this.contentWidth);
+            this.doc.text(lines, this.margin, this.currentY);
+            this.currentY += lines.length * 5;
+
+            loneResources.forEach(role => {
+                const emp = employees.find(e => e.role === role);
+                this.doc.setFillColor(...this.colors.danger);
+                this.doc.circle(this.margin + 2, this.currentY - 1, 1, 'F');
+                this.doc.text(`${role}: ${emp.name}`, this.margin + 6, this.currentY);
+                this.currentY += 5;
+            });
+        }
+        this.currentY += 10;
+
+        // 2. Redundancy Gaps (Concurrent Leaves)
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('B. Role Redundancy Window Analysis', this.margin, this.currentY);
+        this.currentY += 8;
+
+        const gaps = [];
+        const next90Days = Array.from({ length: 90 }, (_, i) => dayjs().add(i, 'day'));
+
+        roles.forEach(role => {
+            const roleStaff = employees.filter(e => e.role === role);
+            if (roleStaff.length < 2) return;
+
+            next90Days.forEach(day => {
+                const away = roleStaff.filter(emp => {
+                    return records.some(l =>
+                        l.employeeId === emp.id &&
+                        day.isSameOrAfter(dayjs(l.startDate), 'day') &&
+                        day.isSameOrBefore(dayjs(l.endDate), 'day')
+                    );
+                }).length;
+
+                if (away === roleStaff.length) {
+                    if (!gaps.some(g => g.role === role && g.date === day.format('DD/MM/YYYY'))) {
+                        gaps.push({ role, date: day.format('DD/MM/YYYY') });
+                    }
+                }
+            });
+        });
+
+        if (gaps.length > 0) {
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            const gapText = "Critical redundancy gaps detected where 100% of role-specific staff are on concurrent leave:";
+            this.doc.text(gapText, this.margin, this.currentY);
+            this.currentY += 8;
+
+            gaps.slice(0, 5).forEach(gap => {
+                this.doc.setFillColor(...this.colors.warning);
+                this.doc.circle(this.margin + 2, this.currentY - 1, 1, 'F');
+                this.doc.text(`${gap.role}: Full blackout on ${gap.date}`, this.margin + 6, this.currentY);
+                this.currentY += 5;
+            });
+        } else {
+            this.doc.setTextColor(...this.colors.success);
+            this.doc.text('No concurrent blackout windows detected for multi-resource roles.', this.margin, this.currentY);
+            this.currentY += 5;
+        }
+    }
+
     // EXECUTIVE SUMMARY
     generateExecutiveSummary() {
         this.newPage();
@@ -330,6 +415,44 @@ class PDFReportGenerator {
             startX += 40;
         });
         this.currentY += 10;
+
+        // Peak Absence Peak (Executive Highlight)
+        const heatmap = this.calculateAbsenceHeatmap(180);
+        const topPeak = heatmap.sort((a, b) => b.count - a.count)[0];
+
+        if (topPeak && topPeak.count > 0) {
+            this.doc.setFillColor(254, 242, 242); // Red-50
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, 15, 'F');
+            this.setFont(9, 'bold');
+            this.doc.setTextColor(...this.colors.danger);
+            this.doc.text(`STRATEGIC ALERT: PEAK ABSENCE DETECTED`, this.margin + 5, this.currentY + 6);
+            this.setFont(8, 'normal');
+            this.doc.text(`${topPeak.percentage}% workforce absence projected for ${topPeak.date}. Allocation review required.`, this.margin + 5, this.currentY + 11);
+        }
+    }
+
+    // Helper: Calculate absence counts for a period
+    calculateAbsenceHeatmap(daysCount) {
+        const heatmap = [];
+        const today = dayjs();
+        const employees = this.data.employees || [];
+        const records = this.data.leaveRecords || [];
+
+        for (let i = 0; i < daysCount; i++) {
+            const day = today.add(i, 'day');
+            const away = records.filter(l => {
+                const s = dayjs(l.startDate);
+                const e = dayjs(l.endDate);
+                return day.isSameOrAfter(s, 'day') && day.isSameOrBefore(e, 'day');
+            }).length;
+
+            heatmap.push({
+                date: day.format('DD MMM YYYY'),
+                count: away,
+                percentage: employees.length > 0 ? Math.round((away / employees.length) * 100) : 0
+            });
+        }
+        return heatmap;
     }
 
     // LEAVE UTILIZATION
@@ -677,6 +800,7 @@ class PDFReportGenerator {
         try {
             this.generateCoverPage();
             this.generateExecutiveSummary();
+            this.generateStrategicRiskAnalysis(); // NEW
             this.generateLeaveUtilization();
             this.generateEmployeeSummary();
             this.generateTeamAnalysis();

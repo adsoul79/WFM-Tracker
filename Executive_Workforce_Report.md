@@ -23,20 +23,27 @@ This report provides a board-ready analysis of workforce availability, leave uti
 ## 3. Executive Insights
 The current workforce posture is **Highly Stable**. With a 100% coverage score today, the organization is at peak operational capacity. However, the utilization rate of 42.42% indicates a significant portion of leave entitlement remains unallocated for the remainder of the cycle. 
 
-> [!IMPORTANT]
-> While current coverage is excellent, the dip to 78.57% in the 30-day outlook suggests a concentrated leave period approaching.
+> [!WARNING]
+> **Peak Absence Alert**: A critical workforce peak is detected on **April 25, 2026**, where **50% of the total workforce** is projected to be on leave. This period requires mandatory resource allocation reviews.
 
 ---
 
-## 4. Leave Utilization Trend Analysis
-Historical data for the past 6 months shows a notable spike in leave booking volume during **January 2026**, where 14 records were processed compared to an average of 6-7 in previous months. This alignment with the Q1 start suggests a cyclical "refresh" period.
+## 4. Strategic Backup Resource Intelligence
+Introspection of roles and redundancy levels reveals critical exposure in single-asset functions and concurrent leave overlaps.
 
-```mermaid
-graph LR
-    Sep["Sep 25"] --> Oct["Oct 25"] --> Nov["Nov 25"] --> Dec["Dec 25"] --> Jan["Jan 26"] --> Feb["Feb 26"]
-    style Jan fill:#4F46E5,stroke:#333,stroke-width:2px
-```
-*Trend visualization: January saw a 100% increase in leave records vs. December.*
+### A. Lone Resource Vulnerabilities (CRITICAL)
+The following roles are governed by a single asset with **zero secondary backup**. Any leave in these areas results in a complete operational blackout for that function:
+- **Admin** (Zayed Al Jeaidi)
+- **HR Manager** (Fatima Al Mansoori)
+- **IT Specialist** (Michael Smith)
+- **QA Engineer** (David Chen)
+- **Product Owner** (Aisha Salem)
+
+### B. Concurrent Absence Risks (HIGH)
+Overlapping leave records have created "Zero Redundancy" windows where entire departments are unavailable:
+- **Project Management**: 100% absence detected around **Feb 22, 2026**.
+- **Design Team**: 100% absence detected around **April 24, 2026**.
+- **General Operations**: 100% absence detected around **Feb 15, 2026**.
 
 ---
 
@@ -48,39 +55,33 @@ The workforce is segmented into risk bands based on entitlement utilization rati
 *   **Low Risk (Band C):** 9 Employees (<50% utilization)
 
 ### Priority Attention Assets:
-1.  **Amna Al Zubaidi** (93.94% Utilized): Near entitlement exhaustion. Requires immediate plan for remaining duty cycles.
-2.  **David Chen** (90.91% Utilized): High utilization indicates potential resource burnout or critical dependency issues.
+1.  **Amna Al Zubaidi** (93.94% Utilized): Near entitlement exhaustion. 
+2.  **David Chen** (90.91% Utilized): High utilization in a lone-resource role (QA).
 
 ---
 
 ## 6. Forward-Looking Availability Outlook
-The 30-day availability forecast indicates an average coverage of **95.00%**.
+The 180-day availability forecast identifies **April 2026** as the primary risk horizon.
 
-*   **Peak Period:** Next 7 days maintain 100% coverage.
-*   **Valley Period:** A projected dip to **78.57%** is identified mid-cycle (14-21 days from now).
-*   **Mitigation:** No surge-capacity interventions are required at this stage, but project milestones should be mapped against the dip period.
-
----
-
-## 7. Governance & Compliance Statement
-All analyzed records are verified against TAWASOL Policy 402.1.
-- **Entitlement Adherence:** 100% of employees are within their legal leave bounds.
-- **Audit Trail:** Runtime state confirms immutable record logging for all utilized days.
-- **Policy Risk:** Zero "Unapproved Absence" flags detected in the current dataset.
+*   **Average 30-Day Coverage**: 95.00% (High Resilience).
+*   **Extreme Absence Peaks**:
+    1. **April 25**: 50% Absence (7 Assets)
+    2. **April 22-26**: ~36% Constant Absence
 
 ---
 
-## 8. Data-Driven Recommendations
-1.  **Utilization Smoothing:** Encourage "Low Risk" (Band C) employees to schedule Q2-Q3 leaves to avoid a year-end "use-it-or-lose-it" surge.
-2.  **Resource Backup:** Cross-train colleagues for **David Chen**'s role to mitigate impact when his remaining 9% entitlement is consumed.
-3.  **Forward Planning:** Review project timelines scheduled for the mid-cycle coverage dip (78.5% capacity).
+## 7. Data-Driven Recommendations
+1.  **Redundancy Mapping**: Implement cross-training for "Lone Resource" roles (IT, HR, QA) to mitigate blackout risks.
+2.  **Blackout Dates**: Enforce a "Phase 1" leave freeze or staggered scheduling for the **April 22-26** peak to maintain a minimum 70% coverage.
+3.  **Utilization Smoothing**: Transition **Amna Al Zubaidi** and **David Chen** to a managed remaining balance plan to avoid Q4 burnout gaps.
+4.  **Policy Update**: Introduce "Concurrent Role Limits" requiring at least one Project Manager and one Designer to be on-site at all times.
 
 ---
 
-## 9. Methodology & Limitations
-- **Data Source:** Analysis performed on live runtime state extracted from the TAWASOL Leave Intelligence System.
-- **Calculation Engine:** Coverage score accounts for calendar days and assumes standard business hours.
-- **Limitations:** Qualitative performance metrics are excluded; analysis is purely based on quantitative leave availability.
+## 8. Methodology & Limitations
+- **Data Source**: Live runtime state and recursive role introspection via TAWASOL Intelligence Engine.
+- **Calculation Engine**: Coverage score accounts for role-specific redundancy and total workforce density.
+- **Constraints**: Analysis is restricted to provided system data; no external benchmarks used.
 
 ---
 **Report generated by Antigravity AI Engine**
