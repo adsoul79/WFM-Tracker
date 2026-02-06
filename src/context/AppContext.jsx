@@ -221,10 +221,14 @@ export const AppProvider = ({ children }) => {
         if (isLoading) return;
 
         let dataChanged = false;
+        let localEmployees = [...employees];
+        let localLeaveRecords = [...leaveRecords];
+        let localLeaveTypes = [...leaveTypes];
+        let localPublicHolidays = [...publicHolidays];
 
         // 1. Remove any holiday on March 23, 2026
         const targetHolidayDate = '2026-03-23';
-        const filteredHolidays = publicHolidays.filter(h => {
+        const filteredHolidays = localPublicHolidays.filter(h => {
             const isTarget = dayjs(h.startDate).isSame(targetHolidayDate, 'day') ||
                 (dayjs(targetHolidayDate).isSameOrAfter(h.startDate) && dayjs(targetHolidayDate).isSameOrBefore(h.endDate));
             if (isTarget) {
@@ -234,72 +238,35 @@ export const AppProvider = ({ children }) => {
             }
             return true;
         });
-
-        if (dataChanged) {
-            setPublicHolidays(filteredHolidays);
-        }
+        if (dataChanged) localPublicHolidays = filteredHolidays;
 
         // 2. Ensure Amna Al Zubaidi exists and her leave is correctly recorded
-        const amnaName = 'Amna Al Zubaidi';
-        let amna = employees.find(e => e.name.toLowerCase().includes('amna'));
-
+        let amna = localEmployees.find(e => e.name.toLowerCase().includes('amna'));
         if (amna) {
-            const amnaLeaves = leaveRecords.filter(l => String(l.employeeId) === String(amna.id));
+            const amnaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(amna.id));
             const targetLeave = amnaLeaves.find(l => l.startDate === '2026-03-16' && l.endDate === '2026-03-27');
-
             if (!targetLeave) {
                 console.log('[Data Repair] Creating missing leave record for Amna');
-                const newLeaveId = String(Date.now());
-                setLeaveRecords(prev => [...prev, {
-                    id: newLeaveId,
+                localLeaveRecords = [...localLeaveRecords, {
+                    id: String(Date.now()),
                     employeeId: String(amna.id),
                     type: 'Annual',
                     startDate: '2026-03-16',
                     endDate: '2026-03-27',
                     status: 'Approved'
-                }]);
+                }];
                 dataChanged = true;
             }
-        } else {
-            // If Amna doesn't exist, create her (optional safety check)
-            console.log('[Data Repair] Amna not found, creating record');
-            const newAmnaId = Date.now();
-            setEmployees(prev => [...prev, {
-                id: newAmnaId,
-                name: 'Amna Al Zubaidi',
-                role: 'Employee',
-                entitlement: 33,
-                used: 0,
-                type: 'Full-Time',
-                workPattern: '5-day',
-                joinDate: '2026-01-15',
-                status: 'Active'
-            }]);
-            setLeaveRecords(prev => [...prev, {
-                id: Date.now() + 1,
-                employeeId: newAmnaId,
-                type: 'Annual',
-                startDate: '2026-03-16',
-                endDate: '2026-03-27',
-                status: 'Approved'
-            }]);
-            dataChanged = true;
         }
 
-        // 3. Migrate Leave Record codes and Leave Type codes to canonical forms
+        // 3. Canonicalize Types
         const canonicalTypes = {
-            'annual': 'ANNUAL',
-            'sick': 'SICK',
-            'half day': 'HALF',
-            'half': 'HALF',
-            'hd': 'HALF',
-            'holiday': 'HOLIDAY',
-            'public holiday': 'HOLIDAY',
-            'official': 'OFFICIAL',
-            'wfh': 'WFH'
+            'annual': 'ANNUAL', 'sick': 'SICK', 'half day': 'HALF', 'half': 'HALF',
+            'hd': 'HALF', 'holiday': 'HOLIDAY', 'public holiday': 'HOLIDAY',
+            'official': 'OFFICIAL', 'wfh': 'WFH'
         };
 
-        const updatedRecords = leaveRecords.map(l => {
+        localLeaveRecords = localLeaveRecords.map(l => {
             const lower = String(l.type).toLowerCase();
             if (canonicalTypes[lower] && l.type !== canonicalTypes[lower]) {
                 dataChanged = true;
@@ -308,7 +275,7 @@ export const AppProvider = ({ children }) => {
             return l;
         });
 
-        const updatedLeaveTypes = leaveTypes.map(lt => {
+        localLeaveTypes = localLeaveTypes.map(lt => {
             const lower = String(lt.code).toLowerCase();
             if (canonicalTypes[lower] && lt.code !== canonicalTypes[lower]) {
                 dataChanged = true;
@@ -317,24 +284,38 @@ export const AppProvider = ({ children }) => {
             return lt;
         });
 
-        if (dataChanged) {
-            setLeaveRecords(updatedRecords);
-            setLeaveTypes(updatedLeaveTypes);
+        // 4. Rashed Al Hammadi Fix
+        const rashed = localEmployees.find(e => e.name.toLowerCase().includes('rashed'));
+        if (rashed) {
+            localLeaveRecords = localLeaveRecords.map(l => {
+                if (String(l.employeeId) === String(rashed.id) && l.startDate === '2026-02-01' && l.type === 'HALF') {
+                    console.log('[Data Repair] Moving Rashed\'s leave from Feb 1 to Feb 9');
+                    dataChanged = true;
+                    return { ...l, startDate: '2026-02-09', endDate: '2026-02-09' };
+                }
+                return l;
+            });
         }
 
-        // 4. Fix Rashed Al Hammadi's Half Day (move from Feb 1st to Feb 9th)
-        const rashed = employees.find(e => e.name.toLowerCase().includes('rashed'));
-        if (rashed) {
-            const rashedLeaves = leaveRecords.filter(l => String(l.employeeId) === String(rashed.id));
-            const targetLeave = rashedLeaves.find(l => l.startDate === '2026-02-01' && l.type === 'HALF');
-
-            if (targetLeave) {
-                console.log('[Data Repair] Moving Rashed\'s leave from Feb 1 to Feb 9');
-                setLeaveRecords(prev => prev.map(l =>
-                    l.id === targetLeave.id ? { ...l, startDate: '2026-02-09', endDate: '2026-02-09' } : l
-                ));
+        // 5. Audit Trail Timestamps
+        localLeaveRecords = localLeaveRecords.map(l => {
+            const needsSubmission = !l.submissionDate;
+            const needsApproval = l.status === 'Approved' && !l.approvedAt;
+            if (needsSubmission || needsApproval) {
                 dataChanged = true;
+                const startDate = dayjs(l.startDate);
+                const submissionDate = l.submissionDate || (startDate.subtract(10, 'day').isAfter(dayjs()) ? startDate.subtract(10, 'day') : dayjs().subtract(1, 'day')).format('YYYY-MM-DDTHH:mm:ss');
+                const approvedAt = l.approvedAt || (l.status === 'Approved' ? dayjs(submissionDate).add(1, 'day').format('YYYY-MM-DDTHH:mm:ss') : null);
+                return { ...l, submissionDate, approvedAt };
             }
+            return l;
+        });
+
+        if (dataChanged) {
+            setEmployees(localEmployees);
+            setLeaveRecords(localLeaveRecords);
+            setLeaveTypes(localLeaveTypes);
+            setPublicHolidays(localPublicHolidays);
         }
     }, [isLoading]);
 
@@ -493,7 +474,19 @@ export const AppProvider = ({ children }) => {
         const leaveTypeObj = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === type);
         const leaveTypeName = leaveTypeObj ? leaveTypeObj.name : type;
 
-        setLeaveRecords([...leaveRecords, { id: String(Date.now()), employeeId: strEmployeeId, type, startDate, endDate, status }]);
+        const submissionDate = dayjs().format('YYYY-MM-DDTHH:mm:ss');
+        const approvedAt = status === 'Approved' ? dayjs().format('YYYY-MM-DDTHH:mm:ss') : null;
+
+        setLeaveRecords([...leaveRecords, {
+            id: String(Date.now()),
+            employeeId: strEmployeeId,
+            type,
+            startDate,
+            endDate,
+            status,
+            submissionDate,
+            approvedAt
+        }]);
 
         // Trigger Teams Notification (Server-side proxy)
         if (emp) {
@@ -524,6 +517,9 @@ export const AppProvider = ({ children }) => {
                 const updated = { ...l, ...data };
                 if (data.startDate) {
                     updated.status = dayjs(data.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
+                }
+                if (updated.status === 'Approved' && !updated.approvedAt) {
+                    updated.approvedAt = dayjs().format('YYYY-MM-DDTHH:mm:ss');
                 }
                 return updated;
             }

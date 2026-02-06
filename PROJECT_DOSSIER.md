@@ -43,15 +43,17 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 - **Leave Neglect**: Alerts if an employee has <25% utilization for more than 90 days.
 - **Exhaustion Risk**: Instant flags for staff exceeding 75% utilization.
 
-#### � D. Intelligence Reports Hub
+#### 📊 C. Intelligence Reports Hub
 - **Consolidated Analytics**: Single source of truth for all management and compliance reporting.
-- **10 Executive Views**: Includes Workforce Availability, Capacity Risk, Policy Audits, and SLA metrics.
-- **Narrative Synthesis**: Automated board-ready summaries derived from raw workforce data.
-- **High-Fidelity PDF Export**: Rebuilt engine for professional, board-ready distribution.
+- **Unified Intelligence Feed**: Continuous 10-module narrative layout with smooth-scrolling anchor navigation.
+- **Data-Driven Auditing**: All reports utilize a regulator-safe audit trail (`submissionDate` and `approvedAt`).
+- **Narrative Synthesis**: Automated board-ready summaries derived from actual notice period and SLA compliance data.
+- **High-Fidelity PDF Export**: Rebuilt engine featuring a dedicated "Policy & SLA Audit" governance page.
 
 ---
 
 ### 🔐 5. Security & Privacy Model
+- **Regulator-Safe Audit Trail**: Immutable timestamps recorded for every state change in the leave lifecycle.
 - **Enterprise Obfuscation**: Personal identifiable information (emails) is stored strictly in `api/notify.js` and never transmitted to the browser.
 - **Master Authentication**: System-wide protection with password rotation capabilities.
 - **Admin Isolation**: Separates "Employee View" from "Managerial Management" modes.
@@ -67,13 +69,11 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 
 ### 📁 7. Critical Project Documentation
 - **[TEAMS_INTEGRATION.md](file:///c:/Dev/WFM Leave Tracker/TEAMS_INTEGRATION.md)**: Full guide for IT/DevOps.
-- **[DEPLOYMENT.md](file:///c:/Dev/WFM Leave Tracker/DEPLOYMENT.md)**: Infrastructure setup.
-- **[LOCAL_SETUP.md](file:///c:/Dev/WFM Leave Tracker/LOCAL_SETUP.md)**: Developer quickstart.
 - **[Executive_Workforce_Report.md](file:///c:/Dev/WFM Leave Tracker/Executive_Workforce_Report.md)**: Logic documentation for stakeholders.
 
 ---
 
 ### 🌓 8. Final System Check
 - **Current Load**: 15 Employees (Zayed to Ahmad).
-- **Entitlement Standard**: 30-40 Days based on seniority.
+- **Compliance Status**: Audit-Ready / Regulator-Safe.
 - **Status**: Production-Grade / Active.

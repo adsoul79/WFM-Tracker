@@ -5,6 +5,7 @@ import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
+import SmartAlertsPanel from '../components/SmartAlertsPanel';
 import ManagerQuickActions from '../components/ManagerQuickActions';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
@@ -271,9 +272,9 @@ const Dashboard = () => {
                 </Box>
             </Box>
 
-            {/* KPI Section - Operational Only */}
+            {/* Smart Alerts & Quick Operational Grid */}
             <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} sm={6}>
+                <Grid item xs={12} md={4}>
                     <KPICard
                         title="Away Today"
                         value={awayToday.length}
@@ -292,12 +293,8 @@ const Dashboard = () => {
                         }}
                     />
                 </Grid>
-                <Grid item xs={12} sm={6}>
-                    <Paper sx={{ p: 3, height: '100%', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#F8FAFC' }}>
-                        <Typography variant="body2" color="textSecondary" sx={{ fontWeight: 600 }}>
-                            Operational Dashboard: Unified Reports available in the <Typography component="span" color="primary" sx={{ fontWeight: 800 }}>Reports</Typography> tab.
-                        </Typography>
-                    </Paper>
+                <Grid item xs={12} md={8}>
+                    <SmartAlertsPanel />
                 </Grid>
             </Grid>
 

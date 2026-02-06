@@ -342,9 +342,13 @@ const Reports = () => {
     // 7. Policy Compliance Report
     const PolicyComplianceReport = () => {
         const submissionIssues = useMemo(() => {
-            // Simulated: Finding leaves that were submitted late (less than 7 days before start)
-            // Note: Since we don't store submission date in the dummy data, we simulate it
-            return leaveRecords.filter(l => dayjs(l.startDate).isBefore(dayjs().add(2, 'day')) && dayjs(l.startDate).isAfter(dayjs())).slice(0, 5);
+            return leaveRecords.filter(l => {
+                if (!l.submissionDate) return false;
+                const start = dayjs(l.startDate);
+                const submission = dayjs(l.submissionDate);
+                // Alert if notice period is less than 7 days
+                return start.diff(submission, 'day') < 7 && start.isAfter(dayjs().subtract(7, 'day'));
+            }).sort((a, b) => dayjs(b.startDate).diff(dayjs(a.startDate)));
         }, []);
 
         return (
@@ -418,12 +422,32 @@ const Reports = () => {
 
     // 9. Approval SLA Report
     const ApprovalSLAReport = () => {
-        // Since we don't have approval timestamps in the current simple data, we simulate performance metrics
-        const metrics = [
-            { label: 'Avg Approval Time', value: '4.2 hours', color: '#10B981' },
-            { label: 'Pending > 24h', value: '0', color: '#6366F1' },
-            { label: 'SLA Compliance', value: '98.5%', color: '#4F46E5' }
-        ];
+        const metrics = useMemo(() => {
+            const approvedLeaves = leaveRecords.filter(l => l.approvedAt && l.submissionDate);
+
+            let avgDiffHours = 0;
+            if (approvedLeaves.length > 0) {
+                const totalDiff = approvedLeaves.reduce((sum, l) => {
+                    return sum + dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour');
+                }, 0);
+                avgDiffHours = (totalDiff / approvedLeaves.length).toFixed(1);
+            }
+
+            const pendingOver24h = leaveRecords.filter(l => {
+                if (l.status === 'Approved' || !l.submissionDate) return false;
+                return dayjs().diff(dayjs(l.submissionDate), 'hour') > 24;
+            }).length;
+
+            const slaCompliance = approvedLeaves.length > 0
+                ? ((approvedLeaves.filter(l => dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour') <= 48).length / approvedLeaves.length) * 100).toFixed(1)
+                : '100';
+
+            return [
+                { label: 'Avg Approval Time', value: `${avgDiffHours} hours`, color: '#10B981' },
+                { label: 'Pending > 24h', value: String(pendingOver24h), color: '#F59E0B' },
+                { label: 'SLA Compliance (48h)', value: `${slaCompliance}%`, color: '#4F46E5' }
+            ];
+        }, []);
 
         return (
             <Box>
@@ -456,12 +480,23 @@ const Reports = () => {
             }).length;
 
             const highUtilityCount = employees.filter(e => e.used > (e.entitlement * 0.8)).length;
-            const upcomingRiskDays = 0; // Simulated
+
+            const lateSubmissions = leaveRecords.filter(l => {
+                if (!l.submissionDate) return false;
+                return dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day') < 7;
+            }).length;
+
+            const approvedLeaves = leaveRecords.filter(l => l.approvedAt && l.submissionDate);
+            let avgSLA = 0;
+            if (approvedLeaves.length > 0) {
+                avgSLA = (approvedLeaves.reduce((sum, l) => sum + dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour'), 0) / approvedLeaves.length).toFixed(1);
+            }
 
             return {
                 today: totalOnLeaveToday,
                 highUtility: highUtilityCount,
-                nextMonthRisk: upcomingRiskDays
+                lateSubs: lateSubmissions,
+                avgSLA
             };
         }, []);
 
@@ -487,9 +522,9 @@ const Reports = () => {
                     <Box sx={{ mb: 4 }}>
                         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#EA580C', textTransform: 'uppercase', letterSpacing: '1px' }}>Identified Risks</Typography>
                         <Box sx={{ pl: 2, borderLeft: '3px solid #FDBA74' }}>
-                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Entitlement Pressure: High average usage in core departments.</Typography>
-                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Late Submission Ceiling: 5 pending leaves submitted within SLA limits.</Typography>
-                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Year-End Conflict: Preliminary booking trends show a cluster in Q4.</Typography>
+                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Entitlement Pressure: **{narrative.highUtility}** employees exceeding 80% utilization.</Typography>
+                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Policy Exceptions: **{narrative.lateSubs}** leaves submitted with less than 7-day notice.</Typography>
+                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Management Latency: Average managerial approval cycle is **{narrative.avgSLA}** hours.</Typography>
                         </Box>
                     </Box>
 
@@ -516,24 +551,48 @@ const Reports = () => {
             { id: 'narrative', label: 'Narrative Summary', icon: <Description /> },
         ];
 
+        const scrollToSection = (id) => {
+            const element = document.getElementById(id);
+            if (element) {
+                const offset = 100; // Account for sticky header
+                const bodyRect = document.body.getBoundingClientRect().top;
+                const elementRect = element.getBoundingClientRect().top;
+                const elementPosition = elementRect - bodyRect;
+                const offsetPosition = elementPosition - offset;
+
+                window.scrollTo({
+                    top: offsetPosition,
+                    behavior: 'smooth'
+                });
+            }
+        };
+
         return (
-            <Paper sx={{ height: 'min-content', borderRadius: '16px', overflow: 'hidden', mb: { xs: 3, md: 0 } }}>
+            <Paper sx={{
+                height: 'min-content',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                position: 'sticky',
+                top: 100,
+                display: { xs: 'none', md: 'block' }
+            }}>
+                <Box sx={{ p: 2, bgcolor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                    <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary' }}>Report Sections</Typography>
+                </Box>
                 <List sx={{ p: 0 }}>
                     {reportTabs.map(tab => (
                         <ListItem
                             button
                             key={tab.id}
-                            onClick={() => setActiveReport(tab.id)}
+                            onClick={() => scrollToSection(tab.id)}
                             sx={{
-                                py: 1.5,
-                                bgcolor: activeReport === tab.id ? '#EFF6FF' : 'transparent',
-                                color: activeReport === tab.id ? '#4F46E5' : 'inherit',
-                                borderLeft: activeReport === tab.id ? '4px solid #4F46E5' : '4px solid transparent',
-                                '&:hover': { bgcolor: '#F8FAFC' }
+                                py: 1.2,
+                                borderLeft: '4px solid transparent',
+                                '&:hover': { bgcolor: '#F1F5F9', borderLeft: '4px solid #E2E8F0' }
                             }}
                         >
-                            <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>{tab.icon}</ListItemIcon>
-                            <ListItemText primary={tab.label} primaryTypographyProps={{ variant: 'body2', fontWeight: activeReport === tab.id ? 700 : 500 }} />
+                            <ListItemIcon sx={{ minWidth: 36, color: 'text.secondary' }}>{tab.icon}</ListItemIcon>
+                            <ListItemText primary={tab.label} primaryTypographyProps={{ variant: 'caption', fontWeight: 700 }} />
                         </ListItem>
                     ))}
                 </List>
@@ -559,19 +618,37 @@ const Reports = () => {
         }
     };
 
+    const SectionWrapper = ({ id, children }) => (
+        <Box id={id} sx={{ mb: 8, scrollMarginTop: '100px' }}>
+            <Paper sx={{ p: 4, borderRadius: '24px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}>
+                {children}
+            </Paper>
+        </Box>
+    );
+
     return (
         <Box>
-            <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ mb: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
                 <Box>
-                    <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 900, letterSpacing: '-0.5px' }}>Intelligence Reports</Typography>
-                    <Typography variant="body2" color="textSecondary">Executive workforce consolidation and operational insights.</Typography>
+                    <Typography variant="h3" color="textPrimary" sx={{ fontWeight: 900, letterSpacing: '-1.5px', mb: 1 }}>Intelligence Hub</Typography>
+                    <Typography variant="h6" color="textSecondary" sx={{ fontWeight: 500, maxWidth: 600 }}>
+                        Unified workforce consolidation and operational auditing. All active intelligence protocols are rendered below.
+                    </Typography>
                 </Box>
                 <Button
                     variant="contained"
+                    size="large"
                     color="primary"
                     startIcon={<PictureAsPdf />}
                     onClick={handleGeneratePDFReport}
-                    sx={{ borderRadius: '12px', textTransform: 'none', fontWeight: 700, px: 3 }}
+                    sx={{
+                        borderRadius: '16px',
+                        textTransform: 'none',
+                        fontWeight: 800,
+                        px: 4,
+                        py: 1.5,
+                        boxShadow: '0 10px 15px -3px rgba(79, 70, 229, 0.3)'
+                    }}
                 >
                     Export Executive PDF
                 </Button>
@@ -582,18 +659,21 @@ const Reports = () => {
                     {renderSecondaryNav()}
                 </Grid>
                 <Grid item xs={12} md={9}>
-                    <Box sx={{ minHeight: '600px' }}>
-                        {activeReport === 'executive-workforce' && <ExecutiveWorkforceReport />}
-                        {activeReport === 'capacity-risk' && <CapacityRiskReport />}
-                        {activeReport === 'leave-trend' && <LeaveTrendReport />}
-                        {activeReport === 'dept-utilization' && <DepartmentUtilizationReport />}
-                        {activeReport === 'team-avail' && <TeamAvailabilityReport />}
-                        {activeReport === 'leave-type' && <LeaveTypeReport />}
-                        {activeReport === 'policy-comp' && <PolicyComplianceReport />}
-                        {activeReport === 'balance-ex' && <BalanceExceptionReport />}
-                        {activeReport === 'sla-report' && <ApprovalSLAReport />}
-                        {activeReport === 'narrative' && <ExecutiveNarrativeSummary />}
-                    </Box>
+                    <SectionWrapper id="executive-workforce"><ExecutiveWorkforceReport /></SectionWrapper>
+                    <SectionWrapper id="capacity-risk"><CapacityRiskReport /></SectionWrapper>
+                    <SectionWrapper id="leave-trend"><LeaveTrendReport /></SectionWrapper>
+                    <SectionWrapper id="dept-utilization"><DepartmentUtilizationReport /></SectionWrapper>
+                    <SectionWrapper id="team-avail"><TeamAvailabilityReport /></SectionWrapper>
+                    <SectionWrapper id="leave-type"><LeaveTypeReport /></SectionWrapper>
+                    <SectionWrapper id="policy-comp"><PolicyComplianceReport /></SectionWrapper>
+                    <SectionWrapper id="balance-ex"><BalanceExceptionReport /></SectionWrapper>
+                    <SectionWrapper id="sla-report"><ApprovalSLAReport /></SectionWrapper>
+                    <SectionWrapper id="narrative"><ExecutiveNarrativeSummary /></SectionWrapper>
+
+                    <Paper sx={{ p: 4, textAlign: 'center', borderRadius: '24px', bgcolor: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1 }}>End of Intelligence Feed</Typography>
+                        <Typography variant="body2" color="textSecondary">All data-driven metrics for the current period have been synthesized.</Typography>
+                    </Paper>
                 </Grid>
             </Grid>
         </Box>

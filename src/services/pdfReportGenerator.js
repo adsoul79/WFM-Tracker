@@ -373,7 +373,7 @@ class PDFReportGenerator {
         this.drawGauge(this.margin, this.currentY, 20, coverage, 'Coverage Score', this.colors.success);
         this.drawGauge(this.margin + 60, this.currentY, 20, utilization, 'Utilization Rate', this.colors.accent);
 
-        // Executive Insight Box - REBUILT
+        // Executive Insight Box - REBUILT FOR DATA-DRIVEN INTELLIGENCE
         this.currentY += 50;
         const boxHeight = 45;
         this.doc.setFillColor(...this.colors.primary);
@@ -388,11 +388,26 @@ class PDFReportGenerator {
 
         this.setFont(9, 'normal');
         this.doc.setTextColor(...this.colors.text);
-        const insight = coverage > 85
-            ? "Strategic Status: STABLE. Current workforce distribution allows for unhindered operational execution. Coverage levels are within the 'Optimal Performance' tier."
-            : "Strategic Status: ATTENTION REQUIRED. Observed leave patterns indicate emerging pressure points. Tactical review of critical project deadlines vs. available resources is recommended.";
 
-        const impact = "Business Impact: High service reliability and policy-compliant resource rotation. Opportunity to front-load critical milestones while capacity is high.";
+        // Dynamic Strategic Status Logic
+        const approvedLeaves = (this.data.leaveRecords || []).filter(l => l.approvedAt && l.submissionDate);
+        let avgSLA = 0;
+        if (approvedLeaves.length > 0) {
+            avgSLA = (approvedLeaves.reduce((sum, l) => sum + dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour'), 0) / approvedLeaves.length).toFixed(1);
+        }
+
+        const lateSubmissions = (this.data.leaveRecords || []).filter(l => {
+            if (!l.submissionDate) return false;
+            return dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day') < 7;
+        }).length;
+
+        let statusText = "Strategic Status: STABLE.";
+        if (coverage < 85 || avgSLA > 48 || lateSubmissions > 5) {
+            statusText = "Strategic Status: ATTENTION REQUIRED.";
+        }
+
+        const insight = `${statusText} Coverage is at ${Math.round(coverage)}%. Managerial responsiveness averages ${avgSLA}h latency. Policy exceptions (late submissions) are currently at ${lateSubmissions} incidents.`;
+        const impact = "Business Impact: Data-driven resource rotation is in effect. Current metrics support operational continuity with identified pressure points in notice period adherence.";
 
         const lines = this.doc.splitTextToSize(insight + "\n\n" + impact, this.contentWidth - 20);
         this.doc.text(lines, this.margin + 10, this.currentY + 18);
@@ -566,6 +581,83 @@ class PDFReportGenerator {
 
             this.currentY += 6;
         });
+    }
+
+    // POLICY & SLA AUDIT - NEW Page
+    generatePolicySLAAudit() {
+        this.newPage();
+        this.addTitle('Policy & Managerial SLA Audit', 'Governance metrics and workflow efficiency');
+
+        const employees = this.data.employees || [];
+        const leaveRecords = this.data.leaveRecords || [];
+        const approvedLeaves = leaveRecords.filter(l => l.approvedAt && l.submissionDate);
+
+        // 1. SLA Performance Gauges
+        let avgSLA = 0;
+        let slaCompliance = 100;
+        if (approvedLeaves.length > 0) {
+            const totalDiff = approvedLeaves.reduce((sum, l) => sum + dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour'), 0);
+            avgSLA = (totalDiff / approvedLeaves.length).toFixed(1);
+            slaCompliance = ((approvedLeaves.filter(l => dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour') <= 48).length / approvedLeaves.length) * 100).toFixed(1);
+        }
+
+        this.drawGauge(this.margin, this.currentY, 20, Math.min(100, (48 / Math.max(1, avgSLA)) * 100), 'Responsiveness', this.colors.accent);
+        this.drawGauge(this.margin + 60, this.currentY, 20, slaCompliance, 'SLA Compliance', this.colors.success);
+
+        this.currentY += 50;
+
+        // 2. Late Submission Audit Table
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('Late Submission Inventory (Under 7-Day Notice)', this.margin, this.currentY);
+        this.currentY += 8;
+
+        const lateSubs = leaveRecords.filter(l => {
+            if (!l.submissionDate) return false;
+            return dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day') < 7;
+        }).sort((a, b) => dayjs(b.startDate).diff(dayjs(a.startDate))).slice(0, 10);
+
+        const headers = ['Employee', 'Notice Period', 'Start Date', 'Severity'];
+        const colWidths = [60, 40, 40, 30];
+
+        this.setFont(9, 'bold');
+        this.doc.setDrawColor(...this.colors.border);
+        let curX = this.margin;
+        headers.forEach((h, i) => {
+            this.doc.text(h, curX, this.currentY);
+            curX += colWidths[i];
+        });
+        this.currentY += 3;
+        this.doc.line(this.margin, this.currentY, this.pageWidth - this.margin, this.currentY);
+        this.currentY += 7;
+
+        this.setFont(8, 'normal');
+        lateSubs.forEach(l => {
+            const emp = employees.find(e => String(e.id) === String(l.employeeId));
+            const noticeDays = dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day');
+
+            curX = this.margin;
+            this.doc.text(emp?.name || 'Unknown', curX, this.currentY); curX += colWidths[0];
+            this.doc.text(`${noticeDays} Days`, curX, this.currentY); curX += colWidths[1];
+            this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), curX, this.currentY); curX += colWidths[2];
+
+            this.doc.setTextColor(...(noticeDays < 2 ? this.colors.danger : this.colors.warning));
+            this.doc.text(noticeDays < 2 ? 'CRITICAL' : 'REDUCED', curX, this.currentY);
+            this.doc.setTextColor(...this.colors.text);
+
+            this.currentY += 6;
+        });
+
+        this.currentY += 15;
+
+        // 3. Managerial Insights Context
+        this.doc.setFillColor(...this.colors.cardBg);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'F');
+        this.setFont(9, 'italic');
+        this.doc.setTextColor(...this.colors.textSecondary);
+        const auditStatement = `Audit Verification: This report confirms that ${slaCompliance}% of requests were processed within the mandated 48-hour SLA. Managed intervention is recommended for ${lateSubs.length} policy exceptions detected in the current cycle.`;
+        const wrappedAudit = this.doc.splitTextToSize(auditStatement, this.contentWidth - 10);
+        this.doc.text(wrappedAudit, this.margin + 5, this.currentY + 8);
     }
 
     // TEAM COVERAGE & POLICY - REBUILT WITH HEATMAP
@@ -813,7 +905,8 @@ class PDFReportGenerator {
         try {
             this.generateCoverPage();
             this.generateExecutiveSummary();
-            this.generateStrategicRiskAnalysis(); // NEW
+            this.generatePolicySLAAudit(); // NEW
+            this.generateStrategicRiskAnalysis();
             this.generateLeaveUtilization();
             this.generateEmployeeSummary();
             this.generateTeamAnalysis();

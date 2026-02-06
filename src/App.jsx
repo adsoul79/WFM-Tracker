@@ -4,7 +4,6 @@ import { ThemeProvider, createTheme, CssBaseline, Box, Container, Typography, Ap
 import Dashboard from './pages/Dashboard';
 import Calendar from './pages/Calendar';
 import TeamVisibility from './pages/TeamVisibility';
-import Analytics from './pages/Analytics';
 import Reports from './pages/Reports';
 import EmployeeManagement from './pages/EmployeeManagement';
 import LeaveTypes from './pages/LeaveTypes';
@@ -107,7 +106,6 @@ const Header = () => {
         { label: 'Calendar', value: '/calendar' },
         { label: 'Team Visibility', value: '/team-visibility' },
         ...(isAdminMode ? [
-            { label: 'Analytics', value: '/analytics' },
             { label: 'Reports', value: '/reports' },
         ] : []),
         ...(isSuperUser(currentUser) ? [
@@ -217,7 +215,6 @@ const AppContent = () => {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/calendar" element={<Calendar />} />
                     <Route path="/team-visibility" element={<TeamVisibility />} />
-                    <Route path="/analytics" element={<Analytics />} />
                     <Route path="/reports" element={<Reports />} />
                     <Route path="/employees" element={isSuperUser(currentUser) ? <EmployeeManagement /> : <Dashboard />} />
                     <Route path="/users" element={isSuperUser(currentUser) ? <UserManagement /> : <Dashboard />} />

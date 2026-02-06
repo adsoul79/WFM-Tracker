@@ -71,26 +71,85 @@ const SmartAlertsPanel = () => {
             }
         }
 
-        // 2. Annual leave exhaustion warnings
+        // 2. Advanced Leave Usage & Burnout Detection
         (Array.isArray(employees) ? employees : []).forEach(emp => {
+            const usagePercent = (emp.used / emp.entitlement) * 100;
             const remaining = emp.entitlement - emp.used;
-            if (remaining > 0 && remaining <= 5) {
+            const joinDate = dayjs(emp.joinDate);
+            const daysEmployed = today.diff(joinDate, 'day');
+
+            // 2.a Exhaustion Risk (>75%)
+            if (usagePercent >= 75) {
+                alertList.push({
+                    type: 'warning',
+                    severity: usagePercent >= 90 ? 'error' : 'warning',
+                    title: `Exhaustion Risk: ${emp.name}`,
+                    description: `${Math.round(usagePercent)}% entitlement used (${emp.used}/${emp.entitlement} days). Burnout monitoring recommended.`,
+                    icon: usagePercent >= 90 ? <ErrorIcon /> : <Warning />
+                });
+            }
+            // 2.b Leave Neglect (<25% after 90 days)
+            else if (daysEmployed > 90 && usagePercent < 25) {
+                alertList.push({
+                    type: 'info',
+                    severity: 'info',
+                    title: `Leave Neglect: ${emp.name}`,
+                    description: `Low utilization (${Math.round(usagePercent)}%) after ${daysEmployed} days. Encourage wellness break.`,
+                    icon: <Info />
+                });
+            }
+            // 2.c Low Balance Caution (Standard)
+            else if (remaining > 0 && remaining <= 5) {
                 alertList.push({
                     type: 'warning',
                     severity: 'warning',
-                    title: `${emp.name} will exhaust annual leave in ${remaining} ${remaining === 1 ? 'day' : 'days'}`,
-                    description: `Only ${remaining} day${remaining === 1 ? '' : 's'} remaining of ${emp.entitlement} total`,
+                    title: `Low Balance: ${emp.name}`,
+                    description: `Only ${remaining} days remaining for this cycle.`,
                     icon: <Warning />
                 });
             }
         });
 
-        // 3. Outsource staff monthly limit check
+        // 3. Governance Audit: SLA & Policy (NEW)
+        (Array.isArray(leaveRecords) ? leaveRecords : []).forEach(l => {
+            const submissionDate = l.submissionDate ? dayjs(l.submissionDate) : null;
+            const startDate = dayjs(l.startDate);
+
+            // 3.a SLA Violation: Pending > 48h
+            if (l.status === 'Pending' && submissionDate) {
+                const hoursPending = today.diff(submissionDate, 'hour');
+                if (hoursPending > 48) {
+                    alertList.push({
+                        type: 'error',
+                        severity: 'error',
+                        title: 'SLA Violation detected',
+                        description: `Leave for ${employees.find(e => String(e.id) === String(l.employeeId))?.name} pending for ${hoursPending}h (Limit: 48h).`,
+                        icon: <ErrorIcon />
+                    });
+                }
+            }
+
+            // 3.b Policy Exception: Late Submission (<7 days notice)
+            if (submissionDate && l.status === 'Approved') {
+                const noticeDays = startDate.diff(submissionDate, 'day');
+                if (noticeDays < 7 && startDate.isAfter(today)) {
+                    alertList.push({
+                        type: 'warning',
+                        severity: 'warning',
+                        title: 'Notice Period Exception',
+                        description: `Leave for ${employees.find(e => String(e.id) === String(l.employeeId))?.name} approved with only ${noticeDays} days notice.`,
+                        icon: <Warning />
+                    });
+                }
+            }
+        });
+
+        // 4. Outsource staff monthly limit check
         const currentMonth = today.format('YYYY-MM');
         const outsourceEmployees = (Array.isArray(employees) ? employees : []).filter(e => e.type === 'Outsource');
 
         outsourceEmployees.forEach(emp => {
-            const monthlyLeaves = leaveRecords.filter(l => {
+            const monthlyLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
                 if (String(l.employeeId) !== String(emp.id)) return false;
                 const leaveMonth = dayjs(l.startDate).format('YYYY-MM');
                 return leaveMonth === currentMonth;
@@ -102,28 +161,14 @@ const SmartAlertsPanel = () => {
                 alertList.push({
                     type: 'error',
                     severity: 'error',
-                    title: `${emp.name} exceeding monthly limit`,
-                    description: `${monthlyLeaves.length} leave records this month (limit: ${monthlyLimit} days)`,
+                    title: `Quota Alert: ${emp.name}`,
+                    description: `Exceeded monthly outsource limit: ${monthlyLeaves.length}/${monthlyLimit} occurrences.`,
                     icon: <ErrorIcon />
                 });
             }
         });
 
-        // 4. High usage warnings (90%+)
-        employees.forEach(emp => {
-            const usagePercent = (emp.used / emp.entitlement) * 100;
-            if (usagePercent >= 90 && usagePercent < 100) {
-                alertList.push({
-                    type: 'warning',
-                    severity: 'warning',
-                    title: `${emp.name} at ${Math.round(usagePercent)}% leave usage`,
-                    description: `${emp.used}/${emp.entitlement} days used`,
-                    icon: <Warning />
-                });
-            }
-        });
-
-        // 5. Upcoming peak absence days
+        // 5. Peak Absence Forecast
         const dateCounts = {};
         (Array.isArray(leaveRecords) ? leaveRecords : []).forEach(l => {
             let start = dayjs(l.startDate);
@@ -141,27 +186,27 @@ const SmartAlertsPanel = () => {
         const peakDays = Object.entries(dateCounts)
             .filter(([_, count]) => count >= 3)
             .sort((a, b) => b[1] - a[1])
-            .slice(0, 2);
+            .slice(0, 1);
 
         peakDays.forEach(([date, count]) => {
             alertList.push({
                 type: 'info',
                 severity: 'info',
-                title: `Peak absence: ${count} people away on ${dayjs(date).format('DD MMM')}`,
-                description: 'Consider coverage planning',
+                title: `Capacity Alert: Peak Absence`,
+                description: `${count} staff members away on ${dayjs(date).format('DD MMM')}. Coverage monitoring active.`,
                 icon: <Info />
             });
         });
 
-        // 6. Critical Coverage Alert (NEW)
+        // 6. Critical Coverage Alert
         if (employees.length > 0) {
             const coverageRatio = todayLeaves.length / employees.length;
             if (coverageRatio >= 0.3) {
                 alertList.push({
                     type: 'error',
                     severity: 'error',
-                    title: 'Critical Coverage Alert',
-                    description: `${Math.round(coverageRatio * 100)}% of the team is away today. High impact on operations.`,
+                    title: 'CRITICAL: Capacity Breach',
+                    description: `${Math.round(coverageRatio * 100)}% of total team capacity is offline today. Ops impact high.`,
                     icon: <ErrorIcon />
                 });
             }
