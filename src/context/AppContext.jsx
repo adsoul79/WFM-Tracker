@@ -364,11 +364,12 @@ export const AppProvider = ({ children }) => {
     const getDeductionValue = (leaveType) => {
         if (!leaveType) return 1;
 
-        // Standardize code check (Case-insensitive)
+        // Standardize strings for check
         const code = String(leaveType.code || '').toLowerCase();
+        const name = String(leaveType.name || '').toLowerCase();
 
         // Forced safe fallback for variations of "Half Day" if value is missing or invalid
-        if (code === 'half day' || code === 'half' || code === 'hd') {
+        if (code === 'half' || code === 'hd' || code === 'half day' || name.includes('half day')) {
             const val = Number(leaveType.deductionValue);
             return (isNaN(val) || val <= 0) ? 0.45 : val;
         }

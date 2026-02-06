@@ -167,6 +167,9 @@ const SmartAlertsPanel = () => {
             }
         }
 
+        console.log("[SmartAlerts] Today's date:", today.format('YYYY-MM-DD'));
+        console.log("[SmartAlerts] Active alerts:", alertList);
+
         return alertList.sort((a, b) => {
             const severityOrder = { error: 0, warning: 1, info: 2 };
             return severityOrder[a.severity] - severityOrder[b.severity];
@@ -194,7 +197,7 @@ const SmartAlertsPanel = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                 <Warning sx={{ color: '#F59E0B' }} />
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    Smart Alerts
+                    Smart Alerts (v2)
                 </Typography>
                 <Chip
                     label={alerts.length}
