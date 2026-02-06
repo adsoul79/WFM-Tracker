@@ -5,7 +5,7 @@ import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 
 const SmartAlertsPanel = () => {
-    const { employees, leaveRecords, leaveTypes } = useAppContext();
+    const { employees, leaveRecords, leaveTypes, isHoliday } = useAppContext();
 
     const alerts = useMemo(() => {
         const alertList = [];
@@ -14,6 +14,12 @@ const SmartAlertsPanel = () => {
         const nextWeek = today.add(7, 'days');
 
         // 0. (REMOVED) Away Today headcounts - Already in KPI cards
+        // Data needed for 3.c Coverage analysis
+        const todayLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+            return today.isSameOrAfter(start, 'day') && today.isSameOrBefore(end, 'day');
+        });
 
         // 1. Upcoming leaves (tomorrow) - Updated with RANGE logic
         const tomorrowLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
