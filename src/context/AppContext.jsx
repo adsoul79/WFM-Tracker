@@ -319,6 +319,21 @@ export const AppProvider = ({ children }) => {
             setLeaveRecords(updatedRecords);
             setLeaveTypes(updatedLeaveTypes);
         }
+
+        // 4. Fix Rashed Al Hammadi's Half Day (move from Feb 1st to Feb 9th)
+        const rashed = employees.find(e => e.name.toLowerCase().includes('rashed'));
+        if (rashed) {
+            const rashedLeaves = leaveRecords.filter(l => String(l.employeeId) === String(rashed.id));
+            const targetLeave = rashedLeaves.find(l => l.startDate === '2026-02-01' && l.type === 'HALF');
+
+            if (targetLeave) {
+                console.log('[Data Repair] Moving Rashed\'s leave from Feb 1 to Feb 9');
+                setLeaveRecords(prev => prev.map(l =>
+                    l.id === targetLeave.id ? { ...l, startDate: '2026-02-09', endDate: '2026-02-09' } : l
+                ));
+                dataChanged = true;
+            }
+        }
     }, [isLoading]);
 
     useEffect(() => {

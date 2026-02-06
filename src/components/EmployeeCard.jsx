@@ -20,9 +20,10 @@ const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit,
 
     // Determine status
     const getStatus = () => {
-        if (usagePercent >= 90) return { label: 'Critical', color: '#DC2626', bg: '#FEE2E2' };
-        if (usagePercent >= 70) return { label: 'High Usage', color: '#F59E0B', bg: '#FEF3C7' };
-        return { label: 'Normal', color: '#10B981', bg: '#D1FAE5' };
+        if (usagePercent === 0) return { label: 'Zero Utilization', color: '#64748B', bg: '#F1F5F9' };
+        if (usagePercent > 75) return { label: 'High Risk', color: '#DC2626', bg: '#FEE2E2' };
+        if (usagePercent > 25) return { label: 'Moderate', color: '#F59E0B', bg: '#FEF3C7' };
+        return { label: 'Healthy', color: '#10B981', bg: '#D1FAE5' };
     };
 
     const status = getStatus();

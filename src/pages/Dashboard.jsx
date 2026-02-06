@@ -103,7 +103,7 @@ const Dashboard = () => {
         let count = 0;
         employees.forEach(emp => {
             const usagePercent = (emp.used / emp.entitlement) * 100;
-            if (usagePercent >= 90) count++;
+            if (usagePercent >= 75) count++;
             if (emp.type === 'Outsource') {
                 const currentMonth = today.format('YYYY-MM');
                 const monthlyLeaves = leaveRecords.filter(l => {
@@ -128,6 +128,14 @@ const Dashboard = () => {
             alert('This employee already has leave booked for this period. Please choose different dates.');
             return;
         }
+
+        // Validation: Ensure at least one working day if Full-Time
+        const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type);
+        if (selectedEmp.type !== 'Outsource' && workingDays === 0) {
+            alert('The selected date range contains no working days (e.g., falls entirely on a weekend or public holiday). Please adjust the dates.');
+            return;
+        }
+
         addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate);
 
         // Send Teams notification (async, non-blocking)

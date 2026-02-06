@@ -181,9 +181,18 @@ const Calendar = () => {
                                 const dayLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
                                     const start = dayjs(l.startDate);
                                     const end = dayjs(l.endDate);
-                                    return (day.isValid() && start.isValid() && end.isValid()) &&
+                                    const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
+
+                                    const inRange = (day.isValid() && start.isValid() && end.isValid()) &&
                                         (day.isSame(start, 'day') || day.isAfter(start, 'day')) &&
                                         (day.isSame(end, 'day') || day.isBefore(end, 'day'));
+
+                                    if (!inRange) return false;
+
+                                    // Hide on weekends/holidays for Full-Time staff
+                                    const isOutsource = emp?.type === 'Outsource';
+                                    const isWorkingDay = day.day() !== 0 && day.day() !== 6 && !isHoliday(day);
+                                    return isOutsource || isWorkingDay;
                                 });
 
                                 return (
@@ -283,9 +292,18 @@ const Calendar = () => {
                                 const dayLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
                                     const start = dayjs(l.startDate);
                                     const end = dayjs(l.endDate);
-                                    return (day.isValid() && start.isValid() && end.isValid()) &&
+                                    const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
+
+                                    const inRange = (day.isValid() && start.isValid() && end.isValid()) &&
                                         (day.isSame(start, 'day') || day.isAfter(start, 'day')) &&
                                         (day.isSame(end, 'day') || day.isBefore(end, 'day'));
+
+                                    if (!inRange) return false;
+
+                                    // Hide on weekends/holidays for Full-Time staff
+                                    const isOutsource = emp?.type === 'Outsource';
+                                    const isWorkingDay = day.day() !== 0 && day.day() !== 6 && !isHoliday(day);
+                                    return isOutsource || isWorkingDay;
                                 });
 
                                 return (

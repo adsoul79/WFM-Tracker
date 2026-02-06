@@ -536,8 +536,21 @@ class PDFReportGenerator {
 
             const usage = emp.entitlement > 0 ? (emp.used / emp.entitlement) * 100 : 0;
             const balance = emp.entitlement - emp.used;
-            const status = usage > 90 ? 'High' : usage > 50 ? 'Moderate' : 'Healthy';
-            const statusColor = usage > 90 ? this.colors.danger : usage > 50 ? this.colors.warning : this.colors.success;
+
+            // Refined Status Bands
+            let status = 'Healthy';
+            let statusColor = this.colors.success;
+
+            if (usage === 0) {
+                status = 'Zero Utilization';
+                statusColor = this.colors.textSecondary;
+            } else if (usage > 75) {
+                status = 'High Risk';
+                statusColor = this.colors.danger;
+            } else if (usage > 25) {
+                status = 'Moderate';
+                statusColor = this.colors.warning;
+            }
 
             curX = this.margin;
             this.doc.setTextColor(...this.colors.text);

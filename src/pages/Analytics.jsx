@@ -165,11 +165,18 @@ const Analytics = () => {
             .map(emp => {
                 const utilization = emp.entitlement > 0 ? (emp.used / emp.entitlement) * 100 : 0;
                 const remaining = emp.entitlement - emp.used;
+                const utilizationNum = parseFloat(utilization);
+
+                let status = 'Healthy';
+                if (utilizationNum === 0) status = 'Zero Utilization';
+                else if (utilizationNum >= 75) status = 'High Risk';
+                else if (utilizationNum >= 25) status = 'Moderate';
+
                 return {
                     ...emp,
                     utilization: utilization.toFixed(1),
                     remaining,
-                    status: utilization >= 90 ? 'Critical' : utilization >= 70 ? 'High' : utilization >= 40 ? 'Normal' : 'Low'
+                    status
                 };
             })
             .sort((a, b) => parseFloat(b.utilization) - parseFloat(a.utilization))
@@ -229,17 +236,17 @@ const Analytics = () => {
             let riskLevel = 'Low';
             let riskFactors = [];
 
-            if (daysSinceLastLeave > 90 && emp.used < emp.entitlement * 0.3) {
+            if (daysSinceLastLeave > 90 && emp.used < emp.entitlement * 0.25) {
                 riskLevel = 'High';
-                riskFactors.push('No leave for 90+ days');
+                riskFactors.push('Leave Neglect (0-25% usage in 90+ days)');
             } else if (daysSinceLastLeave > 60) {
                 riskLevel = 'Medium';
                 riskFactors.push('No leave for 60+ days');
             }
 
-            if (emp.used >= emp.entitlement * 0.9) {
+            if (emp.used >= emp.entitlement * 0.75) {
                 riskLevel = 'High';
-                riskFactors.push('Near leave limit');
+                riskFactors.push('Exhaustion Risk (>75% utilized)');
             }
 
             if (riskFactors.length > 0) {
@@ -519,10 +526,12 @@ const Analytics = () => {
                                         label={emp.status}
                                         size="small"
                                         sx={{
-                                            bgcolor: emp.status === 'Critical' ? '#FEE2E2' :
-                                                emp.status === 'High' ? '#FEF3C7' : '#D1FAE5',
-                                            color: emp.status === 'Critical' ? '#DC2626' :
-                                                emp.status === 'High' ? '#D97706' : '#059669',
+                                            bgcolor: emp.status === 'High Risk' ? '#FEE2E2' :
+                                                emp.status === 'Moderate' ? '#FEF3C7' :
+                                                    emp.status === 'Zero Utilization' ? '#F1F5F9' : '#D1FAE5',
+                                            color: emp.status === 'High Risk' ? '#DC2626' :
+                                                emp.status === 'Moderate' ? '#D97706' :
+                                                    emp.status === 'Zero Utilization' ? '#64748B' : '#059669',
                                             fontWeight: 700
                                         }}
                                     />
