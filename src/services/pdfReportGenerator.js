@@ -556,8 +556,8 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.text);
             this.doc.text(emp.name, curX, this.currentY); curX += colWidths[0];
             this.doc.text(emp.entitlement.toString(), curX, this.currentY); curX += colWidths[1];
-            this.doc.text(emp.used.toString(), curX, this.currentY); curX += colWidths[2];
-            this.doc.text(balance.toString(), curX, this.currentY); curX += colWidths[3];
+            this.doc.text(Number(emp.used.toFixed(2)).toString(), curX, this.currentY); curX += colWidths[2];
+            this.doc.text(Number(balance.toFixed(2)).toString(), curX, this.currentY); curX += colWidths[3];
             this.doc.text(`${usage.toFixed(1)}%`, curX, this.currentY); curX += colWidths[4];
 
             this.doc.setFillColor(...statusColor);

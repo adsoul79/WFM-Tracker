@@ -201,10 +201,12 @@ export const AppProvider = ({ children }) => {
                 return sum + (days * multiplier);
             }, 0);
 
-            if (emp.used !== totalUsed) {
-                console.log(`[AppContext] Updating ${emp.name}: ${emp.used} -> ${totalUsed}`);
+            const roundedUsed = Number(totalUsed.toFixed(2));
+
+            if (emp.used !== roundedUsed) {
+                console.log(`[AppContext] Updating ${emp.name}: ${emp.used} -> ${roundedUsed}`);
                 changed = true;
-                return { ...emp, used: totalUsed };
+                return { ...emp, used: roundedUsed };
             }
             return emp;
         });
