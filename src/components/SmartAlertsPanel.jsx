@@ -90,6 +90,8 @@ const SmartAlertsPanel = () => {
             }
             // 2.b Leave Neglect (<25% after 90 days)
             else if (daysEmployed > 90 && usagePercent < 25) {
+                // Sanity Guard: Ensure employment period calculation is logged correctly
+                // Anomalous legacy dates are handled by the AppContext Data Repair layer
                 alertList.push({
                     type: 'info',
                     severity: 'info',

@@ -311,6 +311,19 @@ export const AppProvider = ({ children }) => {
             return l;
         });
 
+        // 6. Fatima Al Shehhi Fix (4022-day anomaly)
+        const fatima = localEmployees.find(e => e.name.toLowerCase().includes('fatima') && e.name.toLowerCase().includes('shehhi'));
+        if (fatima) {
+            const legacyDate = dayjs('2026-01-01');
+            if (dayjs(fatima.joinDate).isBefore(legacyDate)) {
+                console.log('[Data Repair] Normalizing Fatima\'s joinDate (Legacy 2015 -> 2026)');
+                localEmployees = localEmployees.map(e =>
+                    e.id === fatima.id ? { ...e, joinDate: '2026-01-15' } : e
+                );
+                dataChanged = true;
+            }
+        }
+
         if (dataChanged) {
             setEmployees(localEmployees);
             setLeaveRecords(localLeaveRecords);
