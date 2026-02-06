@@ -13,10 +13,31 @@ const SmartAlertsPanel = () => {
         const tomorrow = today.add(1, 'day');
         const nextWeek = today.add(7, 'days');
 
-        // 1. Upcoming leaves (tomorrow)
+        // 0. Away Today (NEW)
+        const todayLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+            return today.isSameOrAfter(start, 'day') && today.isSameOrBefore(end, 'day');
+        });
+
+        if (todayLeaves.length > 0) {
+            alertList.push({
+                type: 'info',
+                severity: 'info',
+                title: `${todayLeaves.length} ${todayLeaves.length === 1 ? 'person' : 'people'} away today`,
+                description: todayLeaves.map(l => {
+                    const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
+                    return emp?.name;
+                }).filter(Boolean).join(', '),
+                icon: <Info />
+            });
+        }
+
+        // 1. Upcoming leaves (tomorrow) - Updated with RANGE logic
         const tomorrowLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
             const start = dayjs(l.startDate);
-            return start.isValid() && start.isSame(tomorrow, 'day');
+            const end = dayjs(l.endDate);
+            return tomorrow.isSameOrAfter(start, 'day') && tomorrow.isSameOrBefore(end, 'day');
         });
 
         if (tomorrowLeaves.length > 0) {
@@ -29,14 +50,14 @@ const SmartAlertsPanel = () => {
                 alertList.push({
                     type: 'warning',
                     severity: 'warning',
-                    title: `Tomorrow: ${shiftTeamLeaves.length} ${shiftTeamLeaves.length === 1 ? 'person' : 'people'} on leave (Critical team)`,
+                    title: `Tomorrow: ${shiftTeamLeaves.length} Critical Staff on leave`,
                     description: shiftTeamLeaves.map(l => {
                         const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
                         return emp?.name;
                     }).filter(Boolean).join(', '),
                     icon: <Warning />
                 });
-            } else if (tomorrowLeaves.length > 0) {
+            } else {
                 alertList.push({
                     type: 'info',
                     severity: 'info',
@@ -132,7 +153,24 @@ const SmartAlertsPanel = () => {
             });
         });
 
-        return alertList.slice(0, 5); // Limit to 5 most important alerts
+        // 6. Critical Coverage Alert (NEW)
+        if (employees.length > 0) {
+            const coverageRatio = todayLeaves.length / employees.length;
+            if (coverageRatio >= 0.3) {
+                alertList.push({
+                    type: 'error',
+                    severity: 'error',
+                    title: 'Critical Coverage Alert',
+                    description: `${Math.round(coverageRatio * 100)}% of the team is away today. High impact on operations.`,
+                    icon: <ErrorIcon />
+                });
+            }
+        }
+
+        return alertList.sort((a, b) => {
+            const severityOrder = { error: 0, warning: 1, info: 2 };
+            return severityOrder[a.severity] - severityOrder[b.severity];
+        }).slice(0, 5);
     }, [employees, leaveRecords, leaveTypes]);
 
     if (alerts.length === 0) {
