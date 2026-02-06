@@ -39,16 +39,26 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 - **Redundancy Gaps**: Identifies "Blackout Windows" where multi-resource teams have concurrent leave.
 - **Absence Heatmaps**: 180-day forecasting of peak workforce absence.
 
-#### 🤖 B. Burnout Prevention Engine
-- **Leave Neglect**: Alerts if an employee has <25% utilization for more than 90 days.
-- **Exhaustion Risk**: Instant flags for staff exceeding 75% utilization.
+#### 🤖 B. Strategic Intelligence Engine (v3)
+- **Bridge Pattern Detection**: Automated tactical analysis of leaves adjacent to holidays/weekends.
+- **Role Coverage SLA**: Critical alerts for role-based zero coverage (Continuity Guard).
+- **Actionable Recommendations**: Translates numerical data into operational advice (e.g., "Defer Milestones").
+- **Burnout Mitigation**: Differentiates between immediate exhaustion (>90%) and long-term "Leave Neglect".
 
 #### 📊 C. Intelligence Reports Hub
 - **Consolidated Analytics**: Single source of truth for all management and compliance reporting.
 - **Unified Intelligence Feed**: Continuous 10-module narrative layout with smooth-scrolling anchor navigation.
 - **Data-Driven Auditing**: All reports utilize a regulator-safe audit trail (`submissionDate` and `approvedAt`).
-- **Narrative Synthesis**: Automated board-ready summaries derived from actual notice period and SLA compliance data.
-- **High-Fidelity PDF Export**: Rebuilt engine featuring a dedicated "Policy & SLA Audit" governance page.
+
+#### 🔐 D. Restricted Settings Hub (Super-User)
+- **Consolidated Governance**: Moves system configuration (Employees, Users, Leave Types) into a single dashboard.
+- **Strict Privacy**: Visible exclusively to `zayed.aljeaidi`; hidden from all other Admin and Staff accounts.
+
+#### 📈 E. Intelligent Excel Ledger (v2)
+- **Dynamic Status Tracking**: Excel exports now include real-time `ACTIVE` / `AWAY` status indicators.
+- **Strategic Trajectory**: Lists the *Next Approved* and *Next Pending* leaves for every staff member.
+- **Capacity Risk Profiling**: Automated flag for `🚨 HIGH (Capacity Risk)` if pending leave banks exceed 10 days.
+- **Audit-Ready Summaries**: Provides total confirmed future durations and total pending days per resource.
 
 ---
 

@@ -13,25 +13,7 @@ const SmartAlertsPanel = () => {
         const tomorrow = today.add(1, 'day');
         const nextWeek = today.add(7, 'days');
 
-        // 0. Away Today (NEW)
-        const todayLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
-            const start = dayjs(l.startDate);
-            const end = dayjs(l.endDate);
-            return today.isSameOrAfter(start, 'day') && today.isSameOrBefore(end, 'day');
-        });
-
-        if (todayLeaves.length > 0) {
-            alertList.push({
-                type: 'info',
-                severity: 'info',
-                title: `${todayLeaves.length} ${todayLeaves.length === 1 ? 'person' : 'people'} away today`,
-                description: todayLeaves.map(l => {
-                    const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
-                    return emp?.name;
-                }).filter(Boolean).join(', '),
-                icon: <Info />
-            });
-        }
+        // 0. (REMOVED) Away Today headcounts - Already in KPI cards
 
         // 1. Upcoming leaves (tomorrow) - Updated with RANGE logic
         const tomorrowLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
@@ -49,27 +31,48 @@ const SmartAlertsPanel = () => {
             if (shiftTeamLeaves.length > 0) {
                 alertList.push({
                     type: 'warning',
-                    severity: 'warning',
-                    title: `Tomorrow: ${shiftTeamLeaves.length} Critical Staff on leave`,
-                    description: shiftTeamLeaves.map(l => {
-                        const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
-                        return emp?.name;
-                    }).filter(Boolean).join(', '),
+                    severity: 'error', // Elevated to error for shift impact
+                    title: `Critical Shift Impact Tomorrow`,
+                    description: `${shiftTeamLeaves.length} Shift staff away. Ensure handover procedures are completed.`,
                     icon: <Warning />
                 });
             } else {
                 alertList.push({
                     type: 'info',
                     severity: 'info',
-                    title: `Tomorrow: ${tomorrowLeaves.length} ${tomorrowLeaves.length === 1 ? 'person' : 'people'} on leave`,
-                    description: tomorrowLeaves.map(l => {
-                        const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
-                        return emp?.name;
-                    }).filter(Boolean).join(', '),
+                    title: `Tomorrow: Workforce Adjustment`,
+                    description: `${tomorrowLeaves.length} ${tomorrowLeaves.length === 1 ? 'person' : 'people'} starting/continuing leave. Check mailbox delegations.`,
                     icon: <Info />
                 });
             }
         }
+
+        // 1.b Bridge Leave Detection (v3 Smartness)
+        (Array.isArray(leaveRecords) ? leaveRecords : []).forEach(l => {
+            if (l.status !== 'Approved') return;
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+
+            // We only care about future/current bridge detection
+            if (start.isBefore(today, 'day')) return;
+
+            const dayBeforeStart = start.subtract(1, 'day');
+            const dayAfterEnd = end.add(1, 'day');
+
+            const isBridge = (dayBeforeStart.day() === 0 || dayBeforeStart.day() === 6 || isHoliday(dayBeforeStart)) ||
+                (dayAfterEnd.day() === 0 || dayAfterEnd.day() === 6 || isHoliday(dayAfterEnd));
+
+            if (isBridge && start.isBefore(today.add(14, 'days'))) {
+                const emp = employees.find(e => String(e.id) === String(l.employeeId));
+                alertList.push({
+                    type: 'info',
+                    severity: 'info',
+                    title: `Strategy: Bridge Pattern [${emp?.name}]`,
+                    description: `Leave adjacent to holidays/weekends. High fatigue mitigation detected.`,
+                    icon: <Info />
+                });
+            }
+        });
 
         // 2. Advanced Leave Usage & Burnout Detection
         (Array.isArray(employees) ? employees : []).forEach(emp => {
@@ -83,8 +86,8 @@ const SmartAlertsPanel = () => {
                 alertList.push({
                     type: 'warning',
                     severity: usagePercent >= 90 ? 'error' : 'warning',
-                    title: `Exhaustion Risk: ${emp.name}`,
-                    description: `${Math.round(usagePercent)}% entitlement used (${emp.used}/${emp.entitlement} days). Burnout monitoring recommended.`,
+                    title: `Well-being: Exhaustion Risk`,
+                    description: `${emp.name} is at ${Math.round(usagePercent)}% utilization. High impact on mental bandwidth.`,
                     icon: usagePercent >= 90 ? <ErrorIcon /> : <Warning />
                 });
             }
@@ -95,24 +98,14 @@ const SmartAlertsPanel = () => {
                 alertList.push({
                     type: 'info',
                     severity: 'info',
-                    title: `Leave Neglect: ${emp.name}`,
-                    description: `Low utilization (${Math.round(usagePercent)}%) after ${daysEmployed} days. Encourage wellness break.`,
+                    title: `Well-being: Persistence Risk`,
+                    description: `${emp.name} has low utilization. Risk of delayed burnout. Recommend mandatory break.`,
                     icon: <Info />
-                });
-            }
-            // 2.c Low Balance Caution (Standard)
-            else if (remaining > 0 && remaining <= 5) {
-                alertList.push({
-                    type: 'warning',
-                    severity: 'warning',
-                    title: `Low Balance: ${emp.name}`,
-                    description: `Only ${remaining} days remaining for this cycle.`,
-                    icon: <Warning />
                 });
             }
         });
 
-        // 3. Governance Audit: SLA & Policy (NEW)
+        // 3. Governance Audit: SLA & Policy
         (Array.isArray(leaveRecords) ? leaveRecords : []).forEach(l => {
             const submissionDate = l.submissionDate ? dayjs(l.submissionDate) : null;
             const startDate = dayjs(l.startDate);
@@ -124,47 +117,29 @@ const SmartAlertsPanel = () => {
                     alertList.push({
                         type: 'error',
                         severity: 'error',
-                        title: 'SLA Violation detected',
-                        description: `Leave for ${employees.find(e => String(e.id) === String(l.employeeId))?.name} pending for ${hoursPending}h (Limit: 48h).`,
+                        title: 'Governance: SLA Violation',
+                        description: `Approval pending for ${employees.find(e => String(e.id) === String(l.employeeId))?.name} > 48h. Action required.`,
                         icon: <ErrorIcon />
-                    });
-                }
-            }
-
-            // 3.b Policy Exception: Late Submission (<7 days notice)
-            if (submissionDate && l.status === 'Approved') {
-                const noticeDays = startDate.diff(submissionDate, 'day');
-                if (noticeDays < 7 && startDate.isAfter(today)) {
-                    alertList.push({
-                        type: 'warning',
-                        severity: 'warning',
-                        title: 'Notice Period Exception',
-                        description: `Leave for ${employees.find(e => String(e.id) === String(l.employeeId))?.name} approved with only ${noticeDays} days notice.`,
-                        icon: <Warning />
                     });
                 }
             }
         });
 
-        // 4. Outsource staff monthly limit check
-        const currentMonth = today.format('YYYY-MM');
-        const outsourceEmployees = (Array.isArray(employees) ? employees : []).filter(e => e.type === 'Outsource');
+        // 3.c (NEW v3) Role Coverage Vulnerability (SLA)
+        const roles = [...new Set(employees.map(e => e.role).filter(Boolean))];
+        roles.forEach(role => {
+            const roleEmployees = employees.filter(e => e.role === role);
+            const roleAwayCount = todayLeaves.filter(l => {
+                const emp = employees.find(e => String(e.id) === String(l.employeeId));
+                return emp?.role === role;
+            }).length;
 
-        outsourceEmployees.forEach(emp => {
-            const monthlyLeaves = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
-                if (String(l.employeeId) !== String(emp.id)) return false;
-                const leaveMonth = dayjs(l.startDate).format('YYYY-MM');
-                return leaveMonth === currentMonth;
-            });
-
-            // Assuming max 5 days per month for outsource (adjustable)
-            const monthlyLimit = 5;
-            if (monthlyLeaves.length >= monthlyLimit) {
+            if (roleAwayCount > 0 && roleAwayCount === roleEmployees.length) {
                 alertList.push({
                     type: 'error',
                     severity: 'error',
-                    title: `Quota Alert: ${emp.name}`,
-                    description: `Exceeded monthly outsource limit: ${monthlyLeaves.length}/${monthlyLimit} occurrences.`,
+                    title: `CRITICAL: ${role} Coverage Zero`,
+                    description: `All staff in '${role}' role are away. High operational risk for ${role}-specific tasks.`,
                     icon: <ErrorIcon />
                 });
             }
@@ -194,8 +169,8 @@ const SmartAlertsPanel = () => {
             alertList.push({
                 type: 'info',
                 severity: 'info',
-                title: `Capacity Alert: Peak Absence`,
-                description: `${count} staff members away on ${dayjs(date).format('DD MMM')}. Coverage monitoring active.`,
+                title: `Risk: Anticipated Capacity Drop`,
+                description: `Ops Capacity will drop by ${Math.round((count / employees.length) * 100)}% on ${dayjs(date).format('DD MMM')}. Plan ahead.`,
                 icon: <Info />
             });
         });
@@ -208,7 +183,7 @@ const SmartAlertsPanel = () => {
                     type: 'error',
                     severity: 'error',
                     title: 'CRITICAL: Capacity Breach',
-                    description: `${Math.round(coverageRatio * 100)}% of total team capacity is offline today. Ops impact high.`,
+                    description: `${Math.round(coverageRatio * 100)}% of bandwidth offline. Defer non-critical projects.`,
                     icon: <ErrorIcon />
                 });
             }

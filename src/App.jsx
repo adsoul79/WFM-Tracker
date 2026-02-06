@@ -9,6 +9,7 @@ import EmployeeManagement from './pages/EmployeeManagement';
 import LeaveTypes from './pages/LeaveTypes';
 import UserManagement from './pages/UserManagement';
 import LandingPage from './pages/LandingPage';
+import Settings from './pages/Settings';
 import { AppProvider, useAppContext } from './context/AppContext';
 
 class ErrorBoundary extends React.Component {
@@ -109,9 +110,7 @@ const Header = () => {
             { label: 'Reports', value: '/reports' },
         ] : []),
         ...(isSuperUser(currentUser) ? [
-            { label: 'Employees', value: '/employees' },
-            { label: 'Users', value: '/users' },
-            { label: 'Leave Types', value: '/leave-types' },
+            { label: 'Settings', value: '/settings' },
         ] : []),
     ];
 
@@ -216,6 +215,7 @@ const AppContent = () => {
                     <Route path="/calendar" element={<Calendar />} />
                     <Route path="/team-visibility" element={<TeamVisibility />} />
                     <Route path="/reports" element={<Reports />} />
+                    <Route path="/settings" element={isSuperUser(currentUser) ? <Settings /> : <Dashboard />} />
                     <Route path="/employees" element={isSuperUser(currentUser) ? <EmployeeManagement /> : <Dashboard />} />
                     <Route path="/users" element={isSuperUser(currentUser) ? <UserManagement /> : <Dashboard />} />
                     <Route path="/leave-types" element={isSuperUser(currentUser) ? <LeaveTypes /> : <Dashboard />} />

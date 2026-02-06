@@ -14,7 +14,7 @@ import PDFReportGenerator from '../services/pdfReportGenerator';
 import { generateDummyEmployees, generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
 
 const Dashboard = () => {
-    const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday, syncStatus, refreshData } = useAppContext();
+    const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday, syncStatus, refreshData, calculateUsedDays } = useAppContext();
     const [openAddEmp, setOpenAddEmp] = useState(false);
     const [openEditEmp, setOpenEditEmp] = useState(false);
     const [openAddLeave, setOpenAddLeave] = useState(false);
@@ -185,20 +185,68 @@ const Dashboard = () => {
     };
 
     const handleExport = () => {
-        const data = employees.map(emp => ({
-            Name: emp.name,
-            Role: emp.role,
-            Type: emp.type,
-            WorkPattern: emp.workPattern,
-            JoinDate: emp.joinDate,
-            Entitlement: emp.entitlement,
-            Used: emp.used,
-            Remaining: emp.entitlement - emp.used
-        }));
+        const today = dayjs();
+
+        const data = employees.map(emp => {
+            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id));
+
+            // 1. Current Status
+            const isOnLeave = empLeaves.some(l =>
+                l.status === 'Approved' &&
+                today.isSameOrAfter(dayjs(l.startDate), 'day') &&
+                today.isSameOrBefore(dayjs(l.endDate), 'day')
+            );
+
+            // 2. Next Approved Leave
+            const nextApproved = empLeaves
+                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
+                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
+
+            // 3. Planned (Pending) Trajectory
+            const nextPending = empLeaves
+                .filter(l => l.status === 'Pending' && dayjs(l.startDate).isAfter(today, 'day'))
+                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
+
+            // 4. Totals
+            const totalFutureApproved = empLeaves
+                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
+                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+
+            const totalFuturePending = empLeaves
+                .filter(l => l.status === 'Pending')
+                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+
+            return {
+                'Employee Name': emp.name,
+                'Current Status': isOnLeave ? '🔴 AWAY' : '🟢 ACTIVE',
+                'Role/Designation': emp.role,
+                'Employment Type': emp.type,
+                'Join Date': emp.joinDate,
+                'Annual Entitlement': emp.entitlement,
+                'Days Used': emp.used,
+                'Days Remaining': emp.entitlement - emp.used,
+                '--- Strategic Trajectory ---': '',
+                'Next Approved Leave': nextApproved ? `${dayjs(nextApproved.startDate).format('DD MMM')} (${calculateUsedDays(nextApproved.startDate, nextApproved.endDate, emp.type)} days)` : 'None',
+                'Total Future Confirmed': `${totalFutureApproved} days`,
+                'Next Planned (Pending)': nextPending ? `${dayjs(nextPending.startDate).format('DD MMM')} (${calculateUsedDays(nextPending.startDate, nextPending.endDate, emp.type)} days)` : 'None',
+                'Total Pending Approval': `${totalFuturePending} days`,
+                'Risk Score': totalFuturePending > 10 ? '🚨 HIGH (Capacity Risk)' : '✅ Normal'
+            };
+        });
+
         const worksheet = XLSX.utils.json_to_sheet(data);
+
+        // Add formatting hints (columns width)
+        const wscols = [
+            { wch: 25 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 },
+            { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 25 },
+            { wch: 22 }, { wch: 25 }, { wch: 22 }, { wch: 25 }
+        ];
+        worksheet['!cols'] = wscols;
+
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Employees");
-        XLSX.writeFile(workbook, "Tawasol_Leave_Tracker_Export.xlsx");
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Intelligence Ledger");
+        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_${today.format('YYYY_MM_DD')}.xlsx`);
     };
 
 
