@@ -92,6 +92,27 @@
    - ✅ All buttons work
    - ✅ Export functions correctly
 
+### Test 7: Calendar Navigation (v4)
+1. Go to Calendar View
+2. Test Month Navigation:
+    - ✅ Click `<` and `>` arrows to switch months
+    - ✅ Verify month name updates (e.g., January -> February)
+3. Test Year Navigation:
+    - ✅ Toggle "Previous Year" / "Next Year"
+    - ✅ Verify whole calendar updates to new year
+4. Check Weekend Display:
+    - ✅ Weekends (Sat/Sun) are clearly marked with `X`
+    - ✅ Weekend background is distinct from leave/holiday colors
+
+### Test 8: TAWASOL Cortex AI
+1. Go to Dashboard
+2. Locate "TAWASOL CORTEX" panel (top right)
+3. Verify:
+    - ✅ Neural animation (pulsing circle) is active
+    - ✅ Status shows "PREDICTIVE MODEL ACTIVE" after initial thinking
+    - ✅ Daily Briefing text rotates every 8 seconds
+    - ✅ Metrics chips (Productivity, Fatigue Risk) are visible
+
 ## 🔍 Known Working Features
 
 - ✅ Employee management (add/edit/delete)
