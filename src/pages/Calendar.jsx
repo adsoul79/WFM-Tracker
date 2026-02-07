@@ -3,7 +3,7 @@ import { Box, Typography, Paper, Grid, Chip, ToggleButton, ToggleButtonGroup } f
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 
-// UAE Weekend: Friday & Saturday (days 5 & 6)
+// Weekend: Saturday & Sunday (days 6 & 0)
 
 const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHoliday }) => {
     const startOfMonth = month.startOf('month');
@@ -32,7 +32,7 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                         return day.isSame(start, 'day') || day.isAfter(start, 'day') && day.isBefore(end.add(1, 'day'), 'day');
                     });
                     const holiday = typeof isHoliday === 'function' && isHoliday(day);
-                    const isWeekend = [5, 6].includes(day.day()); // Friday = 5, Saturday = 6 (UAE weekend)
+                    const isWeekend = [0, 6].includes(day.day()); // Sunday = 0, Saturday = 6
 
                     return (
                         <Grid item xs={1.714} key={day.format('YYYY-MM-DD')} sx={{
@@ -226,7 +226,7 @@ const Calendar = () => {
 
                                     // Hide on weekends/holidays for Full-Time staff
                                     const isOutsource = emp?.type === 'Outsource';
-                                    const isWorkingDay = day.day() !== 5 && day.day() !== 6 && !isHoliday(day);
+                                    const isWorkingDay = day.day() !== 0 && day.day() !== 6 && !isHoliday(day);
                                     return isOutsource || isWorkingDay;
                                 });
 
@@ -236,7 +236,7 @@ const Calendar = () => {
                                         border: '1px solid #F3F4F6',
                                         p: 0.5,
                                         borderRadius: '4px',
-                                        bgcolor: (typeof isHoliday === 'function' && isHoliday(day)) ? 'rgba(245, 158, 11, 0.05)' : ([5, 6].includes(day.day()) ? '#F9FAFB' : 'white'),
+                                        bgcolor: (typeof isHoliday === 'function' && isHoliday(day)) ? 'rgba(245, 158, 11, 0.05)' : ([0, 6].includes(day.day()) ? '#F9FAFB' : 'white'),
                                         position: 'relative'
                                     }}>
                                         {(typeof isHoliday === 'function' && isHoliday(day)) && (
@@ -257,7 +257,7 @@ const Calendar = () => {
                                             {day.format('D')}
                                         </Typography>
                                         {/* Weekend Marker */}
-                                        {[5, 6].includes(day.day()) && (
+                                        {[0, 6].includes(day.day()) && (
                                             <Typography sx={{
                                                 position: 'absolute',
                                                 top: '50%',
