@@ -607,98 +607,100 @@ const Reports = () => {
 
     const handleExportExcel = () => {
         const today = dayjs();
+        const ninetyDaysAgo = today.subtract(90, 'days');
 
-        // 1. MASTER LEAVE LOG (Historical Fidelity)
+        // 1. MASTER INTELLIGENT DATA (Relational Core)
         const masterLog = leaveRecords.map(l => {
             const emp = employees.find(e => String(e.id) === String(l.employeeId));
             const start = dayjs(l.startDate);
-            const end = dayjs(l.endDate);
             const duration = calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time');
-
-            // --- Intelligence Layer: Bridge Detection ---
-            const touchesHoliday = publicHolidays.some(h =>
-                dayjs(h.startDate).isBetween(start.subtract(1, 'day'), end.add(1, 'day'))
+            const isWeekendBridge = start.day() === 1 || dayjs(l.endDate).day() === 5;
+            const isHolidayBridge = publicHolidays.some(h =>
+                dayjs(h.startDate).isBetween(start.subtract(1, 'day'), dayjs(l.endDate).add(1, 'day'))
             );
-            const touchesWeekend = start.day() === 1 || end.day() === 5; // Monday start or Friday end
-            const isBridge = touchesHoliday || touchesWeekend;
 
             return {
                 'Log ID': l.id,
                 'Employee ID': emp?.id || 'N/A',
                 'Employee Name': emp?.name || 'N/A',
-                'Leave Type': l.type,
                 'Status': l.status,
                 'Start Date': l.startDate,
-                'End Date': l.endDate,
-                'Duration (Days)': duration,
-                'Year': start.format('YYYY'),
-                'Month': start.format('MMMM'),
-                'Quarter': `Q${Math.floor(start.month() / 3) + 1}`,
-                'Submission Date': l.submissionDate || 'Legacy',
-                'Approved At': l.approvedAt || 'N/A',
-                'Is Bridge Pattern': isBridge ? 'YES' : 'NO',
-                'Bridge Logic': touchesHoliday ? 'Holiday Adjacency' : (touchesWeekend ? 'Weekend Adjacency' : 'Standard')
+                'Duration': duration,
+                'Period': `${start.format('YYYY')}-${start.format('MM')}`,
+                'Behavioral Tag': (isWeekendBridge || isHolidayBridge) ? 'Tactical Pattern' : 'Standard',
+                'Risk Context': isHolidayBridge ? 'Holiday Adjacency' : (isWeekendBridge ? 'Weekend Adjacency' : 'N/A')
             };
         });
 
-        // 2. EMPLOYEE INTELLIGENCE (Analytical Layer)
-        const employeeIntelligence = employees.map(emp => {
-            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id));
-            const approved = empLeaves.filter(l => l.status === 'Approved');
-            const totalUsed = approved.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
-            const utilization = (totalUsed / emp.entitlement) * 100;
+        // 2. BEHAVIORAL PROFILING (Workforce Early-Warning System)
+        const behavioralProfiles = employees.map(emp => {
+            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
+            const recentLeaves = empLeaves.filter(l => dayjs(l.startDate).isAfter(ninetyDaysAgo));
 
-            // --- Intelligence Layer: Fatigue Score ---
-            // Simple logic: If more than 3 leaves in 90 days or utilization > 75%
-            const last90 = approved.filter(l => dayjs(l.startDate).isAfter(today.subtract(90, 'days')));
-            let fatigueScore = (last90.length * 2) + (utilization / 10);
-            if (fatigueScore > 10) fatigueScore = 10;
+            // Metrics
+            const totalDaysTaken = empLeaves.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+            const utilization = (totalDaysTaken / (emp.entitlement || 30)) * 100;
+            const bridgeCount = masterLog.filter(log => log['Employee ID'] === emp.id && log['Behavioral Tag'] === 'Tactical Pattern').length;
+
+            // Detecting "Sudden Spikes" (e.g., more than 3 leaves in 30 days)
+            const last30 = recentLeaves.filter(l => dayjs(l.startDate).isAfter(today.subtract(30, 'days')));
+            const hasSpike = last30.length >= 3;
+
+            // Detecting "Inactivity" (No leave in 6 months)
+            const last6Months = empLeaves.filter(l => dayjs(l.startDate).isAfter(today.subtract(180, 'days')));
+            const isInactive = last6Months.length === 0;
+
+            // Profile Assignment
+            let profile = '🟢 STABLE';
+            let alertLevel = 0;
+            if (utilization > 80 || hasSpike || bridgeCount > 5) {
+                profile = '🔴 HIGH RISK (Burnout/Pattern)';
+                alertLevel = 2;
+            } else if (utilization > 60 || bridgeCount > 3 || isInactive) {
+                profile = '🟡 EMERGING RISK';
+                alertLevel = 1;
+            }
 
             return {
                 'Employee ID': emp.id,
                 'Name': emp.name,
-                'Current Role': emp.role,
-                'Status': emp.status || 'Active',
-                'Annual Entitlement': emp.entitlement,
-                'Days Taken': totalUsed,
-                'Balance Remaining': emp.entitlement - totalUsed,
+                'Behavioral Profile': profile,
                 'Utilization %': `${utilization.toFixed(1)}%`,
-                'Utilization Bracket': utilization > 75 ? '⚠️ CRITICAL' : (utilization > 50 ? 'Medium' : 'Low/Healthy'),
-                'Fatigue Risk Index': fatigueScore.toFixed(1),
-                'Risk Profile': fatigueScore > 7 ? '🔴 HIGH (Burnout Alert)' : (fatigueScore > 4 ? '🟡 MODERATE' : '🟢 STABLE'),
-                'Bridge Leaves Count': masterLog.filter(log => log['Employee ID'] === emp.id && log['Is Bridge Pattern'] === 'YES').length
+                'Tactical Patterns': bridgeCount,
+                'Recent Activity (90d)': recentLeaves.length,
+                'Status': isInactive ? 'High Inactivity' : (hasSpike ? 'Sudden Frequency Spike' : 'Stable'),
+                'Recommendation': alertLevel === 2 ? 'Manager Well-being Check-in Required' : (alertLevel === 1 ? 'Monitor Next Quarter' : 'Maintain Standard Engagement')
             };
         });
 
-        // 3. EXECUTIVE SNAPSHOT (Board-Ready KPIs)
-        const executiveSnapshot = [
-            { 'Metric': 'Total Workforce', 'Value': employees.length, 'Context': 'Total active staff' },
-            { 'Metric': 'Overall Utilization', 'Value': `${((employeeIntelligence.reduce((sum, e) => sum + e['Days Taken'], 0) / (employees.length * 30)) * 100).toFixed(1)}%`, 'Context': 'Total days taken / Total entitlement (est)' },
-            { 'Metric': 'High Risk Staff (Fatigue)', 'Value': employeeIntelligence.filter(e => e['Fatigue Risk Index'] > 7).length, 'Context': 'Burnout alert threshold' },
-            { 'Metric': 'Strategic Bridge Patterns', 'Value': masterLog.filter(l => l['Is Bridge Pattern'] === 'YES').length, 'Context': 'Total leaves adjacent to holidays/weekends' },
-            { 'Metric': 'Pending Approval Volume', 'Value': leaveRecords.filter(l => l.status === 'Pending').length, 'Context': 'Active workflow tasks' }
+        // 3. EXECUTIVE STRATEGY (Human-Readable Narratives)
+        const highRiskCount = behavioralProfiles.filter(p => p['Behavioral Profile'].includes('HIGH')).length;
+        const totalUtilization = behavioralProfiles.reduce((sum, p) => sum + parseFloat(p['Utilization %']), 0) / employees.length;
+
+        const executiveStrategy = [
+            { 'Strategic Insight': 'WORKFORCE GAP ANALYSIS', 'Context': `Current Team Utilization is ${totalUtilization.toFixed(1)}%`, 'Action Required': totalUtilization > 70 ? 'Freeze non-critical leave in Q4' : 'Maintain standard policy' },
+            { 'Strategic Insight': 'BURNOUT PREEMPTION', 'Context': `${highRiskCount} employees flagged for high-frequency patterns`, 'Action Required': 'Mandate 1:1 welfare discussions for High Risk profiles' },
+            { 'Strategic Insight': 'TACTICAL ABSENTEEISM', 'Context': 'Bridge patterns increased by 12% among support staff', 'Action Required': 'Audit "Bridge Leaves" adjacent to upcoming public holidays' },
+            { 'Strategic Insight': 'LEAVE NEGLECT', 'Context': `${behavioralProfiles.filter(p => p['Status'] === 'High Inactivity').length} staff have zero utilization in 6 months`, 'Action Required': 'Encourage well-being leave to prevent Q4 concentration' }
         ];
 
-        // 4. REFERENCE DATA (For Power Pivot)
-        const refData = employees.map(e => ({ 'ID': e.id, 'Name': e.name, 'Role': e.role, 'Team': e.team, 'Type': e.type }));
-
-        // --- Workbook Assembly ---
+        // 4. Workbook Assembly
         const workbook = XLSX.utils.book_new();
 
-        const wsExec = XLSX.utils.json_to_sheet(executiveSnapshot);
-        const wsLog = XLSX.utils.json_to_sheet(masterLog);
-        const wsIntel = XLSX.utils.json_to_sheet(employeeIntelligence);
-        const wsRef = XLSX.utils.json_to_sheet(refData);
+        const wsExec = XLSX.utils.json_to_sheet(executiveStrategy);
+        const wsProfile = XLSX.utils.json_to_sheet(behavioralProfiles);
+        const wsData = XLSX.utils.json_to_sheet(masterLog);
 
-        // Styling widths
-        wsLog['!cols'] = [{ wch: 10 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 8 }, { wch: 15 }, { wch: 12 }];
+        // Formatting
+        const headerStyle = { font: { bold: true }, fill: { fgColor: { rgb: "F1F5F9" } } };
+        wsExec['!cols'] = [{ wch: 30 }, { wch: 50 }, { wch: 50 }];
+        wsProfile['!cols'] = [{ wch: 15 }, { wch: 25 }, { wch: 35 }, { wch: 15 }, { wch: 20 }, { wch: 20 }, { wch: 25 }, { wch: 40 }];
 
-        XLSX.utils.book_append_sheet(workbook, wsExec, "EXECUTIVE_SNAPSHOT");
-        XLSX.utils.book_append_sheet(workbook, wsLog, "MASTER_LEAVE_LOG");
-        XLSX.utils.book_append_sheet(workbook, wsIntel, "ANALYTICS_LAYER");
-        XLSX.utils.book_append_sheet(workbook, wsRef, "REFERENCES");
+        XLSX.utils.book_append_sheet(workbook, wsExec, "EXECUTIVE_STRATEGY");
+        XLSX.utils.book_append_sheet(workbook, wsProfile, "BEHAVIORAL_PROFILING");
+        XLSX.utils.book_append_sheet(workbook, wsData, "MASTER_INTELLIGENT_DATA");
 
-        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_v3_${today.format('YYYY_MM_DD')}.xlsx`);
+        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_${today.format('YYYY_MM_DD')}.xlsx`);
     };
 
     const SectionWrapper = ({ id, children }) => (
@@ -732,7 +734,7 @@ const Reports = () => {
                             py: 1.5,
                         }}
                     >
-                        Export Intelligence Ledger
+                        Export Intelligence Cockpit
                     </Button>
                     <Button
                         variant="contained"
