@@ -66,14 +66,6 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 - **High-Fidelity Interaction**: Enhanced year-view visibility with clear weekend demarcation and interference-free leave overlays.
 - **Cognitive Load Reduction**: Optimized typography weights for leave types and statuses to improve readability and scanability.
 
-#### 🧠 G. TAWASOL Cortex AI (v4)
-- **Neural Interface**: Futuristic, glassmorphism-styled intelligence hub replacing static alerts.
-- **Generative Briefings**: Constructs natural-language daily summaries (e.g., *"Coverage projected to hit 65% low on Oct 12"*).
-- **Predictive Analytics**:
-    - **Fatigue Forecasting**: Identifies employees approaching burnout thresholds before critical impact.
-    - **Micro-Pattern Detection**: Flags "1-day leave swarming" anomalies.
-- **Visual Intelligence**: Features animated "thinking" states and color-coded neural pulses for system status.
-
 ---
 
 ### 🔐 5. Security & Privacy Model

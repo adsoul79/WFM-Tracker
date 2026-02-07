@@ -5,7 +5,7 @@ import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
-import AICortex from '../components/AICortex';
+import SmartAlertsPanel from '../components/SmartAlertsPanel';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
@@ -297,9 +297,9 @@ const Dashboard = () => {
                 </Grid>
             </Grid>
 
-            {/* Strategic AI Intelligence Panel */}
+            {/* Strategic Intelligence Panel */}
             <Box sx={{ mb: 4 }}>
-                <AICortex />
+                <SmartAlertsPanel />
             </Box>
 
 
