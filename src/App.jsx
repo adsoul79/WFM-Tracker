@@ -10,6 +10,7 @@ import LeaveTypes from './pages/LeaveTypes';
 import UserManagement from './pages/UserManagement';
 import LandingPage from './pages/LandingPage';
 import Settings from './pages/Settings';
+import Holidays from './pages/Holidays';
 import { AppProvider, useAppContext } from './context/AppContext';
 
 class ErrorBoundary extends React.Component {
@@ -216,6 +217,7 @@ const AppContent = () => {
                     <Route path="/team-visibility" element={<TeamVisibility />} />
                     <Route path="/reports" element={<Reports />} />
                     <Route path="/settings" element={isSuperUser(currentUser) ? <Settings /> : <Dashboard />} />
+                    <Route path="/holidays" element={isSuperUser(currentUser) ? <Holidays /> : <Dashboard />} />
                     <Route path="/employees" element={isSuperUser(currentUser) ? <EmployeeManagement /> : <Dashboard />} />
                     <Route path="/users" element={isSuperUser(currentUser) ? <UserManagement /> : <Dashboard />} />
                     <Route path="/leave-types" element={isSuperUser(currentUser) ? <LeaveTypes /> : <Dashboard />} />

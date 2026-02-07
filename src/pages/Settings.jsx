@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography, Grid, Paper, Card, CardContent, CardActionArea, Icon } from '@mui/material';
-import { People, Person, ListAlt, ArrowForwardIos } from '@mui/icons-material';
+import { People, Person, ListAlt, ArrowForwardIos, CalendarToday } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 
 const Settings = () => {
@@ -27,6 +27,13 @@ const Settings = () => {
             icon: <ListAlt sx={{ fontSize: 40, color: '#F59E0B' }} />,
             path: '/leave-types',
             count: 'Governance'
+        },
+        {
+            title: 'Holidays Settings',
+            description: 'Configure UAE Public Holidays for 2026 eligibility.',
+            icon: <CalendarToday sx={{ fontSize: 40, color: '#10B981' }} />,
+            path: '/holidays',
+            count: 'Public Holidays'
         }
     ];
 

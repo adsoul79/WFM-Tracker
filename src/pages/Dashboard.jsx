@@ -6,12 +6,10 @@ import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
 import SmartAlertsPanel from '../components/SmartAlertsPanel';
-import ManagerQuickActions from '../components/ManagerQuickActions';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
-import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
-import { generateDummyEmployees, generateDummyLeaveData, updateEmployeeUsedDays } from '../utils/generateDummyLeaveData';
+// Analytics removed
 
 const Dashboard = () => {
     const { employees, setEmployees, leaveRecords, setLeaveRecords, currentUser, publicHolidays, isAdminMode, addEmployee, updateEmployee, removeEmployee, addLeave, updateLeave, removeLeave, updateHoliday, addHoliday, removeHoliday, leaveTypes, checkLeaveOverlap, isHoliday, syncStatus, refreshData, calculateUsedDays } = useAppContext();
@@ -19,7 +17,6 @@ const Dashboard = () => {
     const [openEditEmp, setOpenEditEmp] = useState(false);
     const [openAddLeave, setOpenAddLeave] = useState(false);
     const [openEditLeave, setOpenEditLeave] = useState(false);
-    const [openHolidays, setOpenHolidays] = useState(false);
     const [openHistory, setOpenHistory] = useState(false);
     const [selectedEmp, setSelectedEmp] = useState(null);
 
@@ -27,7 +24,6 @@ const Dashboard = () => {
     const [editEmp, setEditEmp] = useState({ id: null, name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: '' });
     const [newLeave, setNewLeave] = useState({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') });
     const [editLeave, setEditLeave] = useState({ id: null, type: 'Annual', startDate: '', endDate: '' });
-    const [newHoliday, setNewHoliday] = useState({ name: '', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') });
 
     // KPIs with trend calculation
     const today = dayjs();
@@ -184,70 +180,6 @@ const Dashboard = () => {
         setOpenEditEmp(false);
     };
 
-    const handleExport = () => {
-        const today = dayjs();
-
-        const data = employees.map(emp => {
-            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id));
-
-            // 1. Current Status
-            const isOnLeave = empLeaves.some(l =>
-                l.status === 'Approved' &&
-                today.isSameOrAfter(dayjs(l.startDate), 'day') &&
-                today.isSameOrBefore(dayjs(l.endDate), 'day')
-            );
-
-            // 2. Next Approved Leave
-            const nextApproved = empLeaves
-                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
-                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
-
-            // 3. Planned (Pending) Trajectory
-            const nextPending = empLeaves
-                .filter(l => l.status === 'Pending' && dayjs(l.startDate).isAfter(today, 'day'))
-                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
-
-            // 4. Totals
-            const totalFutureApproved = empLeaves
-                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
-                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
-
-            const totalFuturePending = empLeaves
-                .filter(l => l.status === 'Pending')
-                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
-
-            return {
-                'Employee Name': emp.name,
-                'Current Status': isOnLeave ? '🔴 AWAY' : '🟢 ACTIVE',
-                'Role/Designation': emp.role,
-                'Employment Type': emp.type,
-                'Join Date': emp.joinDate,
-                'Annual Entitlement': emp.entitlement,
-                'Days Used': emp.used,
-                'Days Remaining': emp.entitlement - emp.used,
-                '--- Strategic Trajectory ---': '',
-                'Next Approved Leave': nextApproved ? `${dayjs(nextApproved.startDate).format('DD MMM')} (${calculateUsedDays(nextApproved.startDate, nextApproved.endDate, emp.type)} days)` : 'None',
-                'Total Future Confirmed': `${totalFutureApproved} days`,
-                'Next Planned (Pending)': nextPending ? `${dayjs(nextPending.startDate).format('DD MMM')} (${calculateUsedDays(nextPending.startDate, nextPending.endDate, emp.type)} days)` : 'None',
-                'Total Pending Approval': `${totalFuturePending} days`,
-                'Risk Score': totalFuturePending > 10 ? '🚨 HIGH (Capacity Risk)' : '✅ Normal'
-            };
-        });
-
-        const worksheet = XLSX.utils.json_to_sheet(data);
-
-        // Add formatting hints (columns width)
-        const wscols = [
-            { wch: 25 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 },
-            { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 25 },
-            { wch: 22 }, { wch: 25 }, { wch: 22 }, { wch: 25 }
-        ];
-        worksheet['!cols'] = wscols;
-
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Intelligence Ledger");
-        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_${today.format('YYYY_MM_DD')}.xlsx`);
-    };
 
 
     const handleDownloadAgentReport = (employee) => {
@@ -320,11 +252,11 @@ const Dashboard = () => {
                 </Box>
             </Box>
 
-            {/* Smart Alerts & Quick Operational Grid */}
+            {/* Executive KPI Intelligence Grid */}
             <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={3}>
                     <KPICard
-                        title="Away Today"
+                        title="AWAY TODAY"
                         value={awayToday.length}
                         subtitle={awayNames.length > 50 ? awayNames.substring(0, 50) + '...' : awayNames || 'Nobody'}
                         color="#4F46E5"
@@ -332,41 +264,44 @@ const Dashboard = () => {
                         clickable={awayToday.length > 0}
                         onClick={() => {
                             if (awayToday.length > 0) {
-                                const names = awayToday.map(l => {
-                                    const emp = employees.find(e => String(e.id) === String(l.employeeId));
-                                    return emp?.name;
-                                }).filter(Boolean).join('\n');
+                                const names = awayToday.map(l => employees.find(e => String(e.id) === String(l.employeeId))?.name).filter(Boolean).join('\n');
                                 alert(`Employees away today:\n${names}`);
                             }
                         }}
                     />
                 </Grid>
-                <Grid item xs={12} md={8}>
-                    <SmartAlertsPanel />
+                <Grid item xs={12} sm={6} md={3}>
+                    <KPICard
+                        title="PEAK ABSENCE DAY"
+                        value={peakDay !== 'N/A' ? dayjs(peakDay).format('DD/MM') : 'N/A'}
+                        subtitle={`${peakDayPercent}% of team`}
+                        color="#7C3AED"
+                    />
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                    <KPICard
+                        title="TEAM COVERAGE"
+                        value={`${teamCoverage}%`}
+                        subtitle="Available staff"
+                        color="#16A34A"
+                        trend={coverageTrend}
+                    />
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                    <KPICard
+                        title="ALERT STATUS"
+                        value={alertStatus}
+                        subtitle="All clear"
+                        color={alertColor}
+                    />
                 </Grid>
             </Grid>
 
-
-            {/* Manager Quick Actions */}
+            {/* Strategic Intelligence Panel */}
             <Box sx={{ mb: 4 }}>
-                <ManagerQuickActions
-                    onAddLeave={() => {
-                        if (employees.length === 0) {
-                            alert('Please add an employee first');
-                            return;
-                        }
-                        setSelectedEmp(employees[0]);
-                        setOpenAddLeave(true);
-                    }}
-                    onExport={handleExport}
-                    onCoverageMap={() => {
-                        // Navigate to team visibility or show coverage map
-                        alert('Coverage Map feature - Coming soon!');
-                    }}
-                    onSettings={() => setOpenHolidays(true)}
-                    isAdminMode={isAdminMode}
-                />
+                <SmartAlertsPanel />
             </Box>
+
 
             {/* Action Buttons */}
             <Box sx={{ mb: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
@@ -544,55 +479,6 @@ const Dashboard = () => {
                 </DialogActions>
             </Dialog>
 
-            {/* Holiday Settings Dialog */}
-            <Dialog open={openHolidays} onClose={() => setOpenHolidays(false)} maxWidth="sm" fullWidth>
-                <DialogTitle>UAE Public Holidays 2026</DialogTitle>
-                <DialogContent>
-                    <Box sx={{ mb: 3, pt: 1 }}>
-                        <Typography variant="subtitle2" gutterBottom>Add New holiday</Typography>
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                            <TextField size="small" label="Name" value={newHoliday.name} onChange={(e) => setNewHoliday({ ...newHoliday, name: e.target.value })} sx={{ flexGrow: 1 }} />
-                            <TextField size="small" label="From" type="date" InputLabelProps={{ shrink: true }} value={newHoliday.startDate} onChange={(e) => setNewHoliday({ ...newHoliday, startDate: e.target.value })} />
-                            <TextField size="small" label="To" type="date" InputLabelProps={{ shrink: true }} value={newHoliday.endDate} onChange={(e) => setNewHoliday({ ...newHoliday, endDate: e.target.value })} />
-                            <Button variant="contained" onClick={() => { addHoliday(newHoliday.name, newHoliday.startDate, newHoliday.endDate); setNewHoliday({ name: '', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') }); }}>Add</Button>
-                        </Box>
-                    </Box>
-                    <Divider sx={{ my: 2 }} />
-                    <Box sx={{ maxHeight: 400, overflow: 'auto' }}>
-                        {(Array.isArray(publicHolidays) ? publicHolidays : []).map(holiday => {
-                            const days = dayjs(holiday.endDate).diff(dayjs(holiday.startDate), 'day') + 1;
-                            return (
-                                <Box key={holiday.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5, p: 2, bgcolor: '#f8fafc', borderRadius: 2, border: '1px solid #e2e8f0' }}>
-                                    <Box sx={{ flexGrow: 1 }}>
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                                            <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{holiday.name}</Typography>
-                                            <Chip label={`${days} day${days > 1 ? 's' : ''}`} size="small" sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700, bgcolor: 'rgba(79, 70, 229, 0.1)', color: 'primary.main' }} />
-                                        </Box>
-                                        <Box sx={{ display: 'flex', gap: 2 }}>
-                                            <TextField
-                                                label="From" type="date" size="small" InputLabelProps={{ shrink: true }}
-                                                value={holiday.startDate}
-                                                onChange={(e) => updateHoliday(holiday.id, { startDate: e.target.value })}
-                                                variant="standard"
-                                            />
-                                            <TextField
-                                                label="To" type="date" size="small" InputLabelProps={{ shrink: true }}
-                                                value={holiday.endDate}
-                                                onChange={(e) => updateHoliday(holiday.id, { endDate: e.target.value })}
-                                                variant="standard"
-                                            />
-                                        </Box>
-                                    </Box>
-                                    <Button size="small" color="error" onClick={() => removeHoliday(holiday.id)} sx={{ ml: 2, textTransform: 'none', fontWeight: 600 }}>Remove</Button>
-                                </Box>
-                            );
-                        })}
-                    </Box>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setOpenHolidays(false)}>Close</Button>
-                </DialogActions>
-            </Dialog>
 
             {/* Add Leave Dialog */}
             <Dialog
