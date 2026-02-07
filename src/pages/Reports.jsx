@@ -607,55 +607,98 @@ const Reports = () => {
 
     const handleExportExcel = () => {
         const today = dayjs();
-        const data = employees.map(emp => {
-            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id));
-            const isOnLeave = empLeaves.some(l =>
-                l.status === 'Approved' &&
-                today.isSameOrAfter(dayjs(l.startDate), 'day') &&
-                today.isSameOrBefore(dayjs(l.endDate), 'day')
+
+        // 1. MASTER LEAVE LOG (Historical Fidelity)
+        const masterLog = leaveRecords.map(l => {
+            const emp = employees.find(e => String(e.id) === String(l.employeeId));
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+            const duration = calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time');
+
+            // --- Intelligence Layer: Bridge Detection ---
+            const touchesHoliday = publicHolidays.some(h =>
+                dayjs(h.startDate).isBetween(start.subtract(1, 'day'), end.add(1, 'day'))
             );
-            const nextApproved = empLeaves
-                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
-                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
-            const nextPending = empLeaves
-                .filter(l => l.status === 'Pending' && dayjs(l.startDate).isAfter(today, 'day'))
-                .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)))[0];
-            const totalFutureApproved = empLeaves
-                .filter(l => l.status === 'Approved' && dayjs(l.startDate).isAfter(today, 'day'))
-                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
-            const totalFuturePending = empLeaves
-                .filter(l => l.status === 'Pending')
-                .reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+            const touchesWeekend = start.day() === 1 || end.day() === 5; // Monday start or Friday end
+            const isBridge = touchesHoliday || touchesWeekend;
 
             return {
-                'Employee Name': emp.name,
-                'Current Status': isOnLeave ? '🔴 AWAY' : '🟢 ACTIVE',
-                'Role/Designation': emp.role,
-                'Employment Type': emp.type,
-                'Join Date': emp.joinDate,
-                'Annual Entitlement': emp.entitlement,
-                'Days Used': emp.used,
-                'Days Remaining': emp.entitlement - (emp.used || 0),
-                '--- Strategic Trajectory ---': '',
-                'Next Approved Leave': nextApproved ? `${dayjs(nextApproved.startDate).format('DD MMM')} (${calculateUsedDays(nextApproved.startDate, nextApproved.endDate, emp.type)} d)` : 'None',
-                'Total Future Confirmed': `${totalFutureApproved} days`,
-                'Next Planned (Pending)': nextPending ? `${dayjs(nextPending.startDate).format('DD MMM')} (${calculateUsedDays(nextPending.startDate, nextPending.endDate, emp.type)} d)` : 'None',
-                'Total Pending Approval': `${totalFuturePending} days`,
-                'Risk Score': totalFuturePending > 10 ? '🚨 HIGH (Capacity Risk)' : '✅ Normal'
+                'Log ID': l.id,
+                'Employee ID': emp?.id || 'N/A',
+                'Employee Name': emp?.name || 'N/A',
+                'Leave Type': l.type,
+                'Status': l.status,
+                'Start Date': l.startDate,
+                'End Date': l.endDate,
+                'Duration (Days)': duration,
+                'Year': start.format('YYYY'),
+                'Month': start.format('MMMM'),
+                'Quarter': `Q${Math.floor(start.month() / 3) + 1}`,
+                'Submission Date': l.submissionDate || 'Legacy',
+                'Approved At': l.approvedAt || 'N/A',
+                'Is Bridge Pattern': isBridge ? 'YES' : 'NO',
+                'Bridge Logic': touchesHoliday ? 'Holiday Adjacency' : (touchesWeekend ? 'Weekend Adjacency' : 'Standard')
             };
         });
 
-        const worksheet = XLSX.utils.json_to_sheet(data);
-        const wscols = [
-            { wch: 25 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 },
-            { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 25 },
-            { wch: 22 }, { wch: 25 }, { wch: 22 }, { wch: 25 }
-        ];
-        worksheet['!cols'] = wscols;
+        // 2. EMPLOYEE INTELLIGENCE (Analytical Layer)
+        const employeeIntelligence = employees.map(emp => {
+            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id));
+            const approved = empLeaves.filter(l => l.status === 'Approved');
+            const totalUsed = approved.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+            const utilization = (totalUsed / emp.entitlement) * 100;
 
+            // --- Intelligence Layer: Fatigue Score ---
+            // Simple logic: If more than 3 leaves in 90 days or utilization > 75%
+            const last90 = approved.filter(l => dayjs(l.startDate).isAfter(today.subtract(90, 'days')));
+            let fatigueScore = (last90.length * 2) + (utilization / 10);
+            if (fatigueScore > 10) fatigueScore = 10;
+
+            return {
+                'Employee ID': emp.id,
+                'Name': emp.name,
+                'Current Role': emp.role,
+                'Status': emp.status || 'Active',
+                'Annual Entitlement': emp.entitlement,
+                'Days Taken': totalUsed,
+                'Balance Remaining': emp.entitlement - totalUsed,
+                'Utilization %': `${utilization.toFixed(1)}%`,
+                'Utilization Bracket': utilization > 75 ? '⚠️ CRITICAL' : (utilization > 50 ? 'Medium' : 'Low/Healthy'),
+                'Fatigue Risk Index': fatigueScore.toFixed(1),
+                'Risk Profile': fatigueScore > 7 ? '🔴 HIGH (Burnout Alert)' : (fatigueScore > 4 ? '🟡 MODERATE' : '🟢 STABLE'),
+                'Bridge Leaves Count': masterLog.filter(log => log['Employee ID'] === emp.id && log['Is Bridge Pattern'] === 'YES').length
+            };
+        });
+
+        // 3. EXECUTIVE SNAPSHOT (Board-Ready KPIs)
+        const executiveSnapshot = [
+            { 'Metric': 'Total Workforce', 'Value': employees.length, 'Context': 'Total active staff' },
+            { 'Metric': 'Overall Utilization', 'Value': `${((employeeIntelligence.reduce((sum, e) => sum + e['Days Taken'], 0) / (employees.length * 30)) * 100).toFixed(1)}%`, 'Context': 'Total days taken / Total entitlement (est)' },
+            { 'Metric': 'High Risk Staff (Fatigue)', 'Value': employeeIntelligence.filter(e => e['Fatigue Risk Index'] > 7).length, 'Context': 'Burnout alert threshold' },
+            { 'Metric': 'Strategic Bridge Patterns', 'Value': masterLog.filter(l => l['Is Bridge Pattern'] === 'YES').length, 'Context': 'Total leaves adjacent to holidays/weekends' },
+            { 'Metric': 'Pending Approval Volume', 'Value': leaveRecords.filter(l => l.status === 'Pending').length, 'Context': 'Active workflow tasks' }
+        ];
+
+        // 4. REFERENCE DATA (For Power Pivot)
+        const refData = employees.map(e => ({ 'ID': e.id, 'Name': e.name, 'Role': e.role, 'Team': e.team, 'Type': e.type }));
+
+        // --- Workbook Assembly ---
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Intelligence Ledger");
-        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_${today.format('YYYY_MM_DD')}.xlsx`);
+
+        const wsExec = XLSX.utils.json_to_sheet(executiveSnapshot);
+        const wsLog = XLSX.utils.json_to_sheet(masterLog);
+        const wsIntel = XLSX.utils.json_to_sheet(employeeIntelligence);
+        const wsRef = XLSX.utils.json_to_sheet(refData);
+
+        // Styling widths
+        wsLog['!cols'] = [{ wch: 10 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 8 }, { wch: 15 }, { wch: 12 }];
+
+        XLSX.utils.book_append_sheet(workbook, wsExec, "EXECUTIVE_SNAPSHOT");
+        XLSX.utils.book_append_sheet(workbook, wsLog, "MASTER_LEAVE_LOG");
+        XLSX.utils.book_append_sheet(workbook, wsIntel, "ANALYTICS_LAYER");
+        XLSX.utils.book_append_sheet(workbook, wsRef, "REFERENCES");
+
+        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_v3_${today.format('YYYY_MM_DD')}.xlsx`);
     };
 
     const SectionWrapper = ({ id, children }) => (
