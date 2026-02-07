@@ -607,100 +607,104 @@ const Reports = () => {
 
     const handleExportExcel = () => {
         const today = dayjs();
-        const ninetyDaysAgo = today.subtract(90, 'days');
-
-        // 1. MASTER INTELLIGENT DATA (Relational Core)
-        const masterLog = leaveRecords.map(l => {
-            const emp = employees.find(e => String(e.id) === String(l.employeeId));
-            const start = dayjs(l.startDate);
-            const duration = calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time');
-            const isWeekendBridge = start.day() === 1 || dayjs(l.endDate).day() === 5;
-            const isHolidayBridge = publicHolidays.some(h =>
-                dayjs(h.startDate).isBetween(start.subtract(1, 'day'), dayjs(l.endDate).add(1, 'day'))
-            );
-
-            return {
-                'Log ID': l.id,
-                'Employee ID': emp?.id || 'N/A',
-                'Employee Name': emp?.name || 'N/A',
-                'Status': l.status,
-                'Start Date': l.startDate,
-                'Duration': duration,
-                'Period': `${start.format('YYYY')}-${start.format('MM')}`,
-                'Behavioral Tag': (isWeekendBridge || isHolidayBridge) ? 'Tactical Pattern' : 'Standard',
-                'Risk Context': isHolidayBridge ? 'Holiday Adjacency' : (isWeekendBridge ? 'Weekend Adjacency' : 'N/A')
-            };
-        });
-
-        // 2. BEHAVIORAL PROFILING (Workforce Early-Warning System)
-        const behavioralProfiles = employees.map(emp => {
-            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
-            const recentLeaves = empLeaves.filter(l => dayjs(l.startDate).isAfter(ninetyDaysAgo));
-
-            // Metrics
-            const totalDaysTaken = empLeaves.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
-            const utilization = (totalDaysTaken / (emp.entitlement || 30)) * 100;
-            const bridgeCount = masterLog.filter(log => log['Employee ID'] === emp.id && log['Behavioral Tag'] === 'Tactical Pattern').length;
-
-            // Detecting "Sudden Spikes" (e.g., more than 3 leaves in 30 days)
-            const last30 = recentLeaves.filter(l => dayjs(l.startDate).isAfter(today.subtract(30, 'days')));
-            const hasSpike = last30.length >= 3;
-
-            // Detecting "Inactivity" (No leave in 6 months)
-            const last6Months = empLeaves.filter(l => dayjs(l.startDate).isAfter(today.subtract(180, 'days')));
-            const isInactive = last6Months.length === 0;
-
-            // Profile Assignment
-            let profile = '🟢 STABLE';
-            let alertLevel = 0;
-            if (utilization > 80 || hasSpike || bridgeCount > 5) {
-                profile = '🔴 HIGH RISK (Burnout/Pattern)';
-                alertLevel = 2;
-            } else if (utilization > 60 || bridgeCount > 3 || isInactive) {
-                profile = '🟡 EMERGING RISK';
-                alertLevel = 1;
-            }
-
-            return {
-                'Employee ID': emp.id,
-                'Name': emp.name,
-                'Behavioral Profile': profile,
-                'Utilization %': `${utilization.toFixed(1)}%`,
-                'Tactical Patterns': bridgeCount,
-                'Recent Activity (90d)': recentLeaves.length,
-                'Status': isInactive ? 'High Inactivity' : (hasSpike ? 'Sudden Frequency Spike' : 'Stable'),
-                'Recommendation': alertLevel === 2 ? 'Manager Well-being Check-in Required' : (alertLevel === 1 ? 'Monitor Next Quarter' : 'Maintain Standard Engagement')
-            };
-        });
-
-        // 3. EXECUTIVE STRATEGY (Human-Readable Narratives)
-        const highRiskCount = behavioralProfiles.filter(p => p['Behavioral Profile'].includes('HIGH')).length;
-        const totalUtilization = behavioralProfiles.reduce((sum, p) => sum + parseFloat(p['Utilization %']), 0) / employees.length;
-
-        const executiveStrategy = [
-            { 'Strategic Insight': 'WORKFORCE GAP ANALYSIS', 'Context': `Current Team Utilization is ${totalUtilization.toFixed(1)}%`, 'Action Required': totalUtilization > 70 ? 'Freeze non-critical leave in Q4' : 'Maintain standard policy' },
-            { 'Strategic Insight': 'BURNOUT PREEMPTION', 'Context': `${highRiskCount} employees flagged for high-frequency patterns`, 'Action Required': 'Mandate 1:1 welfare discussions for High Risk profiles' },
-            { 'Strategic Insight': 'TACTICAL ABSENTEEISM', 'Context': 'Bridge patterns increased by 12% among support staff', 'Action Required': 'Audit "Bridge Leaves" adjacent to upcoming public holidays' },
-            { 'Strategic Insight': 'LEAVE NEGLECT', 'Context': `${behavioralProfiles.filter(p => p['Status'] === 'High Inactivity').length} staff have zero utilization in 6 months`, 'Action Required': 'Encourage well-being leave to prevent Q4 concentration' }
-        ];
-
-        // 4. Workbook Assembly
         const workbook = XLSX.utils.book_new();
 
-        const wsExec = XLSX.utils.json_to_sheet(executiveStrategy);
-        const wsProfile = XLSX.utils.json_to_sheet(behavioralProfiles);
-        const wsData = XLSX.utils.json_to_sheet(masterLog);
+        // --- SHEET 1: LeaveData (Raw Historical Fidelity) ---
+        const leaveDataRows = leaveRecords.map(l => {
+            const emp = employees.find(e => String(e.id) === String(l.employeeId));
+            return {
+                'Employee_Name': emp?.name || 'Unknown',
+                'ID': emp?.id || 'N/A',
+                'Department': emp?.role || 'Tawasol', // Using role as Dept for this context
+                'Type': l.type,
+                'Start_Date': l.startDate,
+                'End_Date': l.endDate,
+                'Days': calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time'),
+                'Status': l.status
+            };
+        });
+        const wsData = XLSX.utils.json_to_sheet(leaveDataRows);
 
-        // Formatting
-        const headerStyle = { font: { bold: true }, fill: { fgColor: { rgb: "F1F5F9" } } };
-        wsExec['!cols'] = [{ wch: 30 }, { wch: 50 }, { wch: 50 }];
-        wsProfile['!cols'] = [{ wch: 15 }, { wch: 25 }, { wch: 35 }, { wch: 15 }, { wch: 20 }, { wch: 20 }, { wch: 25 }, { wch: 40 }];
+        // --- SHEET 2: Calculations (The Engine Room) ---
+        const calculationsAOA = [
+            ['Reference', 'Value', 'Category', 'Count'],
+            ['Today', today.format('YYYY-MM-DD'), 'Total Employees', employees.length],
+            ['', '', '', ''],
+            ['Leave Type Filter', 'Total Days', 'Department Filter', 'Total Days'],
+            ['Annual', '', 'Engineering', ''],
+            ['Sick', '', 'Sales', ''],
+            ['Parental', '', 'Marketing', ''],
+            ['Unpaid', '', 'HR', ''],
+            ['Bereavement', '', 'Finance', ''],
+            ['Training', '', 'Operations', '']
+        ];
+        const wsCalc = XLSX.utils.aoa_to_sheet(calculationsAOA);
 
-        XLSX.utils.book_append_sheet(workbook, wsExec, "EXECUTIVE_STRATEGY");
-        XLSX.utils.book_append_sheet(workbook, wsProfile, "BEHAVIORAL_PROFILING");
-        XLSX.utils.book_append_sheet(workbook, wsData, "MASTER_INTELLIGENT_DATA");
+        // --- SHEET 3: Dashboard (The Executive Cockpit) ---
+        const wsDash = XLSX.utils.aoa_to_sheet([['TAWASOL - WORKFORCE INTELLIGENCE COCKPIT (V4)']]);
 
-        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_${today.format('YYYY_MM_DD')}.xlsx`);
+        // Row 3: KPI Headers
+        XLSX.utils.sheet_add_aoa(wsDash, [['ACTIVE LEAVES', '', 'TOTAL LEAVE DAYS', '', 'AVG LEAVE/EMP', '', '% ON LEAVE', '', 'HIGH RISK ALERTS']], { origin: 'A3' });
+
+        // Row 4: KPI Values (Formulas)
+        wsDash['A4'] = { f: `SUMPRODUCT((LeaveData!$E$2:$E$1000<=Calculations!$B$2)*(LeaveData!$F$2:$F$1000>=Calculations!$B$2))` };
+        wsDash['C4'] = { f: `SUM(LeaveData!$G$2:$G$1000)` };
+        wsDash['E4'] = { f: `ROUND(C4/Calculations!$D$2,1)` };
+        wsDash['G4'] = { f: `TEXT(A4/Calculations!$D$2,"0%")` };
+        wsDash['I4'] = { f: `SUMPRODUCT((COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000)>=5)*1/COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000))` };
+
+        // --- Chart Data Ranges (Strategic Intelligence) ---
+        // 1. Leave Type Distribution (B10:C16)
+        const leaveTypes = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
+        const leaveTypeData = leaveTypes.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
+        XLSX.utils.sheet_add_aoa(wsDash, [['TYPE', 'DAYS'], ...leaveTypeData], { origin: 'B10' });
+
+        // 2. Department Distribution (E10:F16)
+        const departments = ['Engineering', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations'];
+        const deptData = departments.map(d => [d, { f: `SUMIF(LeaveData!$C$2:$C$1000,"${d}",LeaveData!$G$2:$G$1000)` }]);
+        XLSX.utils.sheet_add_aoa(wsDash, [['DEPT', 'DAYS'], ...deptData], { origin: 'E10' });
+
+        // 3. Risk Tier Distribution (K10:L13)
+        XLSX.utils.sheet_add_aoa(wsDash, [
+            ['TIER', 'COUNT'],
+            ['Stable', { f: `COUNTIF(G26:G1000,"Stable")` }],
+            ['Monitor', { f: `COUNTIF(G26:G1000,"Monitor")` }],
+            ['Intervention', { f: `COUNTIF(G26:G1000,"Intervention")` }]
+        ], { origin: 'K10' });
+
+        // --- Strategic Risk Profiling Table (B25:H50) ---
+        XLSX.utils.sheet_add_aoa(wsDash, [['--- STRATEGIC RISK PROFILING ---']], { origin: 'B24' });
+        XLSX.utils.sheet_add_aoa(wsDash, [['Employee Name', 'Dept', 'Total Days', 'Leave Count', 'Avg Length', 'Risk Score', 'Risk Tier', 'Recommendation']], { origin: 'B25' });
+
+        employees.forEach((emp, index) => {
+            const rowNum = 26 + index;
+            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
+            const totalDays = empLeaves.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+            const count = empLeaves.length;
+            const avg = count > 0 ? (totalDays / count).toFixed(1) : 0;
+
+            XLSX.utils.sheet_add_aoa(wsDash, [[
+                emp.name,
+                emp.role,
+                totalDays,
+                count,
+                avg,
+                { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
+                { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
+                { f: `IF(H${rowNum}="Intervention","Immediate Welfare Check","Standard Support")` }
+            ]], { origin: `B${rowNum}` });
+        });
+
+        // --- Assemble Workbook ---
+        XLSX.utils.book_append_sheet(workbook, wsDash, "Dashboard");
+        XLSX.utils.book_append_sheet(workbook, wsCalc, "Calculations");
+        XLSX.utils.book_append_sheet(workbook, wsData, "LeaveData");
+
+        // Styling hints (Column widths)
+        wsDash['!cols'] = [{ wch: 2 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 30 }];
+        wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 12 }];
+
+        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_v4_${today.format('YYYY_MM_DD')}.xlsx`);
     };
 
     const SectionWrapper = ({ id, children }) => (
