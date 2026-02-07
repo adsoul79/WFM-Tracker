@@ -3,6 +3,8 @@ import { Box, Typography, Paper, Grid, Chip, ToggleButton, ToggleButtonGroup } f
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 
+// UAE Weekend: Friday & Saturday (days 5 & 6)
+
 const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHoliday }) => {
     const startOfMonth = month.startOf('month');
     const daysInMonth = Array.from({ length: month.daysInMonth() }, (_, i) => startOfMonth.add(i, 'day'));
