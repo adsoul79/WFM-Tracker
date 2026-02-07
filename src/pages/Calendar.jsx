@@ -37,7 +37,7 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                     return (
                         <Grid item xs={1.714} key={day.format('YYYY-MM-DD')} sx={{
                             textAlign: 'center',
-                            bgcolor: hasLeave ? 'primary.light' : (holiday ? 'warning.light' : 'transparent'),
+                            bgcolor: isWeekend ? 'transparent' : (hasLeave ? 'primary.light' : (holiday ? 'warning.light' : 'transparent')),
                             borderRadius: '2px',
                             minHeight: '20px',
                             display: 'flex',
