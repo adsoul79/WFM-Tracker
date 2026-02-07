@@ -43,7 +43,7 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: day.isSame(dayjs(), 'day') ? '1px solid #4F46E5' : 'none',
+                            border: 'none',
                             position: 'relative'
                         }}>
                             {/* Weekend Marker */}
