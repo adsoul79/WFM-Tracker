@@ -81,8 +81,9 @@ const Calendar = () => {
     const [viewMode, setViewMode] = useState('month');
     const [selectedTeam, setSelectedTeam] = useState('all');
     const [selectedYear, setSelectedYear] = useState(dayjs().year());
+    const [selectedMonth, setSelectedMonth] = useState(dayjs().month()); // 0-11
 
-    const currentMonth = dayjs().year(selectedYear); // Use selected year
+    const currentMonth = dayjs().year(selectedYear).month(selectedMonth); // Use selected year and month
     const startOfMonth = currentMonth.isValid() ? currentMonth.startOf('month') : dayjs().startOf('month');
     const daysInMonth = Array.from({ length: currentMonth.isValid() ? currentMonth.daysInMonth() : 30 }, (_, i) => startOfMonth.add(i, 'day'));
     const startDay = startOfMonth.day(); // 0 for Sunday, 6 for Saturday
@@ -120,6 +121,38 @@ const Calendar = () => {
                 </Box>
 
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                    {viewMode === 'month' && (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <ToggleButtonGroup
+                                size="small"
+                                value={selectedYear}
+                                exclusive
+                                onChange={(e, nextYear) => {
+                                    if (nextYear) {
+                                        setSelectedYear(nextYear);
+                                    }
+                                }}
+                            >
+                                <ToggleButton value={dayjs().year() - 1}>{dayjs().year() - 1}</ToggleButton>
+                                <ToggleButton value={dayjs().year()}>{dayjs().year()}</ToggleButton>
+                                <ToggleButton value={dayjs().year() + 1}>{dayjs().year() + 1}</ToggleButton>
+                            </ToggleButtonGroup>
+                            <ToggleButtonGroup
+                                size="small"
+                                value={selectedMonth}
+                                exclusive
+                                onChange={(e, nextMonth) => {
+                                    if (nextMonth !== null) {
+                                        setSelectedMonth(nextMonth);
+                                    }
+                                }}
+                            >
+                                <ToggleButton value={selectedMonth - 1} disabled={selectedMonth === 0}>‹</ToggleButton>
+                                <ToggleButton value={selectedMonth}>{currentMonth.format('MMM')}</ToggleButton>
+                                <ToggleButton value={selectedMonth + 1} disabled={selectedMonth === 11}>›</ToggleButton>
+                            </ToggleButtonGroup>
+                        </Box>
+                    )}
                     {viewMode === 'year' && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <ToggleButtonGroup
