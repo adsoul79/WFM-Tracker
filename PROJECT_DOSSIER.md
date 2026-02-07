@@ -60,6 +60,12 @@ The system uses standardized "Executive Bands" to categorize resource utilizatio
 - **Capacity Risk Profiling**: Automated flag for `🚨 HIGH (Capacity Risk)` if pending leave banks exceed 10 days.
 - **Audit-Ready Summaries**: Provides total confirmed future durations and total pending days per resource.
 
+#### 📅 F. Calendar Intelligence & UI Refinement (v4)
+- **Long-Range Planning**: Multi-year navigation capabilities (Previous/Next Year selection) for long-term forecasting.
+- **International Standardization**: Fully aligned with global business standards (Saturday/Sunday weekends).
+- **High-Fidelity Interaction**: Enhanced year-view visibility with clear weekend demarcation and interference-free leave overlays.
+- **Cognitive Load Reduction**: Optimized typography weights for leave types and statuses to improve readability and scanability.
+
 ---
 
 ### 🔐 5. Security & Privacy Model

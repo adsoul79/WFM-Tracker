@@ -46,7 +46,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
 
                                     return (
                                         <TableRow key={leave.id}>
-                                            <TableCell sx={{ fontWeight: 700 }}>{String(leave.type).toUpperCase()}</TableCell>
+                                            <TableCell sx={{ fontWeight: 400 }}>{String(leave.type).toUpperCase()}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell>{dayjs(leave.endDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell align="center" sx={{ fontWeight: 600 }}>{actualDays}</TableCell>
@@ -55,7 +55,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                                     label={String(leave.status).toUpperCase()}
                                                     size="small"
                                                     sx={{
-                                                        fontWeight: 900,
+                                                        fontWeight: 400,
                                                         fontSize: '0.65rem',
                                                         letterSpacing: '0.05em',
                                                         borderRadius: '6px',
