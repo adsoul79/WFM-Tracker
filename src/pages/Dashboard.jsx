@@ -9,6 +9,7 @@ import AI_ProjectOverlapModule from '../components/AI_ProjectOverlapModule';
 import AI_SicknessPredictor from '../components/AI_SicknessPredictor';
 import AI_SentimentAnalysis from '../components/AI_SentimentAnalysis';
 import AI_KnowledgeRiskModule from '../components/AI_KnowledgeRiskModule';
+import AI_SmartAlertsModule from '../components/AI_SmartAlertsModule';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
@@ -304,20 +305,23 @@ const Dashboard = () => {
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
                 <DataObject sx={{ color: '#6366F1' }} /> Workforce AI Lab
             </Typography>
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} sm={6} md={3}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, mb: 4 }}>
+                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
                     <AI_ProjectOverlapModule />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
+                </Box>
+                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
                     <AI_SicknessPredictor />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
+                </Box>
+                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
                     <AI_SentimentAnalysis />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
+                </Box>
+                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
                     <AI_KnowledgeRiskModule />
-                </Grid>
-            </Grid>
+                </Box>
+                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <AI_SmartAlertsModule />
+                </Box>
+            </Box>
 
 
             {/* Action Buttons */}
