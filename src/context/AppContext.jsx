@@ -26,6 +26,14 @@ export const AppProvider = ({ children }) => {
     });
     const [adminPassword, setAdminPassword] = useState('admin123');
     const [syncStatus, setSyncStatus] = useState('local-only'); // 'synced', 'syncing', 'error', 'local-only'
+    const [reviewedAnomalies, setReviewedAnomalies] = useState(() => {
+        try {
+            const saved = localStorage.getItem('reviewedAnomalies');
+            return saved ? JSON.parse(saved) : [];
+        } catch {
+            return [];
+        }
+    });
 
     const [isMasterAuthenticated, setIsMasterAuthenticated] = useState(
         () => localStorage.getItem('isMasterAuthenticated') === 'true'
@@ -111,6 +119,8 @@ export const AppProvider = ({ children }) => {
             setLeaveTypes(migratedTypes);
             setPublicHolidays(parseSafely(holidays, defaultHolidays));
             setAdminPassword(localStorage.getItem('adminPassword') || 'admin123');
+            const reviewed = localStorage.getItem('reviewedAnomalies');
+            if (reviewed) setReviewedAnomalies(JSON.parse(reviewed));
         } catch (e) {
             console.error('Error loading from local storage:', e);
             setEmployees(defaultEmployees);
@@ -149,6 +159,7 @@ export const AppProvider = ({ children }) => {
                         setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
                         if (Array.isArray(data.users)) setUsers(data.users);
                         setAdminPassword(data.adminPassword || 'admin123');
+                        if (Array.isArray(data.reviewedAnomalies)) setReviewedAnomalies(data.reviewedAnomalies);
                         setSyncStatus('synced');
                     } else {
                         loadFromLocalStorage();
@@ -340,6 +351,7 @@ export const AppProvider = ({ children }) => {
         localStorage.setItem('leaveTypes', JSON.stringify(leaveTypes));
         localStorage.setItem('publicHolidays', JSON.stringify(publicHolidays));
         localStorage.setItem('adminPassword', adminPassword);
+        localStorage.setItem('reviewedAnomalies', JSON.stringify(reviewedAnomalies));
 
         const sync = async () => {
             setSyncStatus('syncing');
@@ -353,7 +365,8 @@ export const AppProvider = ({ children }) => {
                         leaveTypes,
                         publicHolidays,
                         users,
-                        adminPassword
+                        adminPassword,
+                        reviewedAnomalies
                     })
                 });
                 if (res.ok) {
@@ -450,6 +463,88 @@ export const AppProvider = ({ children }) => {
             if (!lStart.isValid() || !lEnd.isValid()) return false;
             return (start.isSameOrBefore(lEnd) && end.isSameOrAfter(lStart));
         });
+    };
+
+    /* ---------------- INTELLIGENCE ENGINE ---------------- */
+
+    const utilizationGovernance = useMemo(() => {
+        return employees.map(emp => {
+            const used = emp.used || 0;
+            const entitlement = emp.entitlement || 30;
+            const percentUsed = (used / entitlement) * 100;
+            const percentRemaining = 100 - percentUsed;
+
+            let band = { label: 'Healthy', color: '#16A34A', status: 'optimal' };
+            if (used === 0) band = { label: 'Zero Utilization', color: '#64748B', status: 'zero' };
+            else if (percentUsed < 25) band = { label: 'Under-Utilized', color: '#F59E0B', status: 'low' };
+            else if (percentRemaining > 75) band = { label: 'Accumulation Risk', color: '#DC2626', status: 'risk' };
+            else if (percentUsed > 85) band = { label: 'Burnout Warning', color: '#DC2626', status: 'high' };
+
+            return { employeeId: emp.id, ...band, percentUsed, percentRemaining };
+        });
+    }, [employees]);
+
+    const anomalies = useMemo(() => {
+        const today = dayjs();
+        const results = [];
+
+        employees.forEach(emp => {
+            // 1. Zero Utilization > 90 Days
+            const joinDate = dayjs(emp.joinDate || '2026-01-01');
+            const tenureDays = today.diff(joinDate, 'day');
+            if (emp.used === 0 && tenureDays > 90) {
+                results.push({
+                    id: `zero-${emp.id}`,
+                    employeeId: emp.id,
+                    type: 'Zero Utilization',
+                    severity: 'High',
+                    explanation: `Employee has not utilized any leave despite being active for over ${tenureDays} days.`,
+                    impact: 'Well-being & Liability Risk'
+                });
+            }
+
+            // 2. High Accumulation Risk
+            const remaining = emp.entitlement - emp.used;
+            if (remaining > 20 && today.month() >= 9) { // Q4 starts Oct (index 9)
+                results.push({
+                    id: `accum-${emp.id}`,
+                    employeeId: emp.id,
+                    type: 'High Accumulation',
+                    severity: 'Medium',
+                    explanation: `Year-end proximity with ${remaining.toFixed(1)} days remaining. Potential Q4 bottleneck.`,
+                    impact: 'Operational Capacity'
+                });
+            }
+
+            // 3. Pattern Clustering (Sick Leave Bridges)
+            const sickLeaves = leaveRecords.filter(l =>
+                String(l.employeeId) === String(emp.id) && l.type === 'SICK'
+            );
+            const bridges = sickLeaves.filter(l => {
+                const day = dayjs(l.startDate).day();
+                return day === 1 || day === 5; // Mon/Fri
+            }).length;
+
+            if (bridges >= 3) {
+                results.push({
+                    id: `pattern-${emp.id}`,
+                    employeeId: emp.id,
+                    type: 'Pattern Clustering',
+                    severity: 'Medium',
+                    explanation: `Detected ${bridges} instances of medical leave adjacent to weekends.`,
+                    impact: 'Workforce Reliability'
+                });
+            }
+        });
+
+        // Filter out reviewed items
+        return results.filter(a => !reviewedAnomalies.includes(a.id));
+    }, [employees, leaveRecords, reviewedAnomalies]);
+
+    const markAnomalyReviewed = (id) => {
+        if (!reviewedAnomalies.includes(id)) {
+            setReviewedAnomalies([...reviewedAnomalies, id]);
+        }
     };
 
     /* ---------------- CRUD ---------------- */
@@ -684,6 +779,9 @@ export const AppProvider = ({ children }) => {
             setIsAdminMode,
             isMasterAuthenticated,
             isSuperUser,
+            utilizationGovernance,
+            anomalies,
+            markAnomalyReviewed,
             syncStatus,
             refreshData: () => {
                 setIsLoading(true);
@@ -711,6 +809,7 @@ export const AppProvider = ({ children }) => {
                                 setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);
                                 if (Array.isArray(data.users)) setUsers(data.users);
                                 setAdminPassword(data.adminPassword || 'admin123');
+                                if (Array.isArray(data.reviewedAnomalies)) setReviewedAnomalies(data.reviewedAnomalies);
                                 setSyncStatus('synced');
                             }
                         }

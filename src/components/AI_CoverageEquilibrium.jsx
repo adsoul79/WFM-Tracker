@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { Paper, Typography, Box, CircularProgress } from '@mui/material';
-import { Balance, DoneAll } from '@mui/icons-material';
+import { Paper, Typography, Box, CircularProgress, Tooltip } from '@mui/material';
+import { Balance, DoneAll, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 
 const AI_CoverageEquilibrium = () => {
@@ -23,11 +22,16 @@ const AI_CoverageEquilibrium = () => {
 
     return (
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <Balance sx={{ color: equilibrium.color, fontSize: 18 }} />
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Coverage Equilibrium
-                </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Balance sx={{ color: equilibrium.color, fontSize: 18 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Coverage Equilibrium
+                    </Typography>
+                </Box>
+                <Tooltip title="Calculates the balance between staff on duty and operational requirements. Optimal status ensures service continuity." arrow>
+                    <InfoOutlined sx={{ fontSize: 16, color: '#94A3B8', cursor: 'help' }} />
+                </Tooltip>
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1.5 }}>

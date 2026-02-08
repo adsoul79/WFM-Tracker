@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { Paper, Typography, Box } from '@mui/material';
-import { DataExploration, BlurOn } from '@mui/icons-material';
+import { Paper, Typography, Box, Tooltip } from '@mui/material';
+import { DataExploration, BlurOn, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 
 const AI_EfficiencyFrontier = () => {
@@ -19,11 +18,16 @@ const AI_EfficiencyFrontier = () => {
 
     return (
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <BlurOn sx={{ color: efficiency.color, fontSize: 18 }} />
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Efficiency Frontier
-                </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <BlurOn sx={{ color: efficiency.color, fontSize: 18 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Efficiency Frontier
+                    </Typography>
+                </Box>
+                <Tooltip title="Identifies the operational density of the workforce. Higher density suggests higher productivity but increased pressure." arrow>
+                    <InfoOutlined sx={{ fontSize: 16, color: '#94A3B8', cursor: 'help' }} />
+                </Tooltip>
             </Box>
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1.5 }}>

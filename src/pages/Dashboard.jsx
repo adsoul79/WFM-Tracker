@@ -13,6 +13,8 @@ import AI_AnomalyNeuralLink from '../components/AI_AnomalyNeuralLink';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
+import ExecutiveKPIStrip from '../components/ExecutiveKPIStrip';
+import SmartActionsPanel from '../components/SmartActionsPanel';
 // Analytics removed
 
 const Dashboard = () => {
@@ -230,162 +232,116 @@ const Dashboard = () => {
 
     return (
         <Box>
-            <Box sx={{ pb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                    <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 800, mb: 0.5 }}>TAWASOL - Workforce Intelligence Tracker</Typography>
-                    <Typography variant="body2" color="textSecondary">Executive Management & Workforce Insights</Typography>
-                </Box>
+            {/* Executive intelligence Strip */}
+            <ExecutiveKPIStrip />
 
-                {/* Sync Status Badge */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {syncStatus === 'synced' && <Chip icon={<CloudDone />} label="Cloud Synced" color="success" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
-                    {syncStatus === 'syncing' && <Chip icon={<CloudSync />} label="Syncing..." color="primary" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
-                    {syncStatus === 'error' && <Chip icon={<SyncProblem />} label="Sync Error" color="error" size="small" variant="outlined" sx={{ borderRadius: '6px' }} onClick={refreshData} />}
-                    {syncStatus === 'local-only' && <Chip icon={<CloudOff />} label="Local Mode" color="default" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
-
-                    {/* Refresh Button */}
-                    <Button
-                        size="small"
-                        variant="ghost"
-                        onClick={refreshData}
-                        sx={{ minWidth: 'auto', p: 0.5, color: 'text.secondary' }}
-                        title="Refresh Data"
-                    >
-                        <DataObject sx={{ fontSize: 18 }} />
-                    </Button>
-                </Box>
-            </Box>
-
-            {/* Executive KPI Intelligence Grid */}
             <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="AWAY TODAY"
-                        value={awayToday.length}
-                        subtitle={awayNames.length > 50 ? awayNames.substring(0, 50) + '...' : awayNames || 'Nobody'}
-                        color="#4F46E5"
-                        trend={awayTrend}
-                        clickable={awayToday.length > 0}
-                        onClick={() => {
-                            if (awayToday.length > 0) {
-                                const names = awayToday.map(l => employees.find(e => String(e.id) === String(l.employeeId))?.name).filter(Boolean).join('\n');
-                                alert(`Employees away today:\n${names}`);
-                            }
-                        }}
-                    />
+                <Grid item xs={12} md={8}>
+                    <Box sx={{ pb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <Box>
+                            <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 800, mb: 0.5 }}>TAWASOL Intelligence Tracker</Typography>
+                            <Typography variant="body2" color="textSecondary">Executive Management & Workforce Insights</Typography>
+                        </Box>
+
+                        {/* Sync Status Badge */}
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            {syncStatus === 'synced' && <Chip icon={<CloudDone />} label="Cloud Synced" color="success" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+                            {syncStatus === 'syncing' && <Chip icon={<CloudSync />} label="Syncing..." color="primary" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+                            {syncStatus === 'error' && <Chip icon={<SyncProblem />} label="Sync Error" color="error" size="small" variant="outlined" sx={{ borderRadius: '6px' }} onClick={refreshData} />}
+                            {syncStatus === 'local-only' && <Chip icon={<CloudOff />} label="Local Mode" color="default" size="small" variant="outlined" sx={{ borderRadius: '6px' }} />}
+                            <Button size="small" onClick={refreshData} sx={{ minWidth: 'auto', p: 0.5, color: 'text.secondary' }}><DataObject sx={{ fontSize: 18 }} /></Button>
+                        </Box>
+                    </Box>
+
+                    {/* Advanced AI Vision Suite Row */}
+                    <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <DataObject sx={{ color: '#4F46E5' }} /> Advanced AI <span style={{ color: '#4F46E5' }}>Vision Suite</span>
+                    </Typography>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, mb: 4 }}>
+                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                            <AI_WorkforceVelocity />
+                        </Box>
+                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                            <AI_CoverageEquilibrium />
+                        </Box>
+                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                            <AI_RetentionSignal />
+                        </Box>
+                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                            <AI_EfficiencyFrontier />
+                        </Box>
+                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                            <AI_AnomalyNeuralLink />
+                        </Box>
+                    </Box>
+
+                    {/* Timeline Section */}
+                    <Box sx={{ mb: 4 }}>
+                        <LeaveTimeline employees={employees} leaveRecords={leaveRecords} />
+                    </Box>
+
+                    {/* Team Overview Section */}
+                    <Box sx={{ mb: 4 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="h6" sx={{ fontWeight: 700 }}>Team Overview</Typography>
+                            {isAdminMode && (
+                                <Button
+                                    variant="contained"
+                                    color="secondary"
+                                    size="small"
+                                    onClick={() => setOpenAddEmp(true)}
+                                    sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
+                                >
+                                    Add New Employee
+                                </Button>
+                            )}
+                        </Box>
+                        <Grid container spacing={3}>
+                            {(Array.isArray(employees) ? employees : []).map(emp => (
+                                <Grid item xs={12} sm={6} md={4} key={emp.id}>
+                                    <EmployeeCard
+                                        employee={emp}
+                                        leaveRecords={leaveRecords}
+                                        isAdminMode={isAdminMode}
+                                        onAddLeave={(e) => { setSelectedEmp(e); setOpenAddLeave(true); }}
+                                        onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
+                                        onEdit={(e) => { setEditEmp({ id: e.id, name: e.name, entitlement: e.entitlement, type: e.type, team: e.team, workPattern: e.workPattern, status: e.status || 'Active', joinDate: e.joinDate }); setOpenEditEmp(true); }}
+                                        onDelete={(e) => { if (window.confirm(`Delete ${e.name}? This will also remove all their leave records.`)) removeEmployee(e.id); }}
+                                        onDownloadReport={handleDownloadAgentReport}
+                                    />
+                                </Grid>
+                            ))}
+                        </Grid>
+                    </Box>
                 </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="PEAK ABSENCE DAY"
-                        value={peakDay !== 'N/A' ? dayjs(peakDay).format('DD/MM') : 'N/A'}
-                        subtitle={`${peakDayPercent}% of team`}
-                        color="#7C3AED"
-                    />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="TEAM COVERAGE"
-                        value={`${teamCoverage}%`}
-                        subtitle="Available staff"
-                        color="#16A34A"
-                        trend={coverageTrend}
-                    />
-                </Grid>
-                <Grid item xs={12} sm={6} md={3}>
-                    <KPICard
-                        title="ALERT STATUS"
-                        value={alertStatus}
-                        subtitle="All clear"
-                        color={alertColor}
-                    />
+
+                <Grid item xs={12} md={4}>
+                    <Box sx={{ position: 'sticky', top: 24 }}>
+                        <SmartActionsPanel />
+
+                        {/* Legend / Info Card */}
+                        <Paper sx={{ p: 2, mt: 3, borderRadius: '12px', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>Coverage Legend</Typography>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#16A34A' }} />
+                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Safe (Absence {'<'} 15%)</Typography>
+                                </Box>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#F59E0B' }} />
+                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Watch (Absence 15-30%)</Typography>
+                                </Box>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#DC2626' }} />
+                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Risk (Absence {'>'} 30%)</Typography>
+                                </Box>
+                            </Box>
+                        </Paper>
+                    </Box>
                 </Grid>
             </Grid>
 
-            {/* Advanced AI Vision Suite Row */}
-            <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
-                <DataObject sx={{ color: '#4F46E5' }} /> Advanced AI <span style={{ color: '#4F46E5' }}>Vision Suite</span>
-            </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, mb: 4 }}>
-                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                    <AI_WorkforceVelocity />
-                </Box>
-                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                    <AI_CoverageEquilibrium />
-                </Box>
-                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                    <AI_RetentionSignal />
-                </Box>
-                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                    <AI_EfficiencyFrontier />
-                </Box>
-                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                    <AI_AnomalyNeuralLink />
-                </Box>
-            </Box>
-
-
-            {/* Action Buttons */}
-            <Box sx={{ mb: 4, display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-                {isAdminMode && currentUser?.username?.toLowerCase() === 'zayed' && (
-                    <Button
-                        variant="outlined"
-                        color="secondary"
-                        startIcon={<DataObject />}
-                        onClick={handleGenerateDummyData}
-                        sx={{
-                            borderRadius: '8px',
-                            textTransform: 'none',
-                            fontWeight: 700,
-                            px: 3,
-                            py: 1.5
-                        }}
-                    >
-                        Generate Test Data
-                    </Button>
-                )}
-            </Box>
-
-            {/* Timeline Section */}
-            <Box sx={{ mb: 4 }}>
-                <LeaveTimeline employees={employees} leaveRecords={leaveRecords} />
-            </Box>
-
-            {/* Team Overview Section */}
-            <Box sx={{ mb: 4 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                    <Typography variant="h6" sx={{ fontWeight: 700 }}>Team Overview</Typography>
-                    {isAdminMode && (
-                        <Button
-                            variant="contained"
-                            color="secondary"
-                            size="small"
-                            onClick={() => setOpenAddEmp(true)}
-                            sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
-                        >
-                            Add New Employee
-                        </Button>
-                    )}
-                </Box>
-                <Grid container spacing={3}>
-                    {(Array.isArray(employees) ? employees : []).map(emp => (
-                        <Grid item xs={12} sm={6} md={4} key={emp.id}>
-                            <EmployeeCard
-                                employee={emp}
-                                leaveRecords={leaveRecords}
-                                isAdminMode={isAdminMode}
-                                onAddLeave={(e) => { setSelectedEmp(e); setOpenAddLeave(true); }}
-                                onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
-                                onEdit={(e) => { setEditEmp({ id: e.id, name: e.name, entitlement: e.entitlement, type: e.type, team: e.team, workPattern: e.workPattern, status: e.status || 'Active', joinDate: e.joinDate }); setOpenEditEmp(true); }}
-                                onDelete={(e) => { if (window.confirm(`Delete ${e.name}? This will also remove all their leave records.`)) removeEmployee(e.id); }}
-                                onDownloadReport={handleDownloadAgentReport}
-                            />
-                        </Grid>
-                    ))}
-                </Grid>
-            </Box>
-
-
-            {/* Add Employee Dialog */}
+            {/* Dialogs */}
             <Dialog
                 open={openAddEmp}
                 onClose={() => setOpenAddEmp(false)}
@@ -395,113 +351,35 @@ const Dashboard = () => {
             >
                 <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>Add New Employee</DialogTitle>
                 <DialogContent sx={{ pt: 2 }}>
-                    <TextField
-                        fullWidth
-                        label="Name"
-                        margin="normal"
-                        value={newEmp.name}
-                        onChange={(e) => setNewEmp({ ...newEmp, name: e.target.value })}
-                        required
-                        sx={{ mb: 2 }}
-                    />
-                    <TextField
-                        select
-                        fullWidth
-                        label="Status"
-                        margin="normal"
-                        value={newEmp.status}
-                        onChange={(e) => setNewEmp({ ...newEmp, status: e.target.value })}
-                        sx={{ mb: 2 }}
-                    >
+                    <TextField fullWidth label="Name" margin="normal" value={newEmp.name} onChange={(e) => setNewEmp({ ...newEmp, name: e.target.value })} required sx={{ mb: 2 }} />
+                    <TextField select fullWidth label="Status" margin="normal" value={newEmp.status} onChange={(e) => setNewEmp({ ...newEmp, status: e.target.value })} sx={{ mb: 2 }}>
                         <MenuItem value="Active">Active</MenuItem>
                         <MenuItem value="Inactive">Inactive</MenuItem>
                     </TextField>
-                    <TextField
-                        select
-                        fullWidth
-                        label="Employee Type"
-                        margin="normal"
-                        value={newEmp.type}
-                        onChange={(e) => setNewEmp({ ...newEmp, type: e.target.value })}
-                        sx={{ mb: 2 }}
-                    >
+                    <TextField select fullWidth label="Employee Type" margin="normal" value={newEmp.type} onChange={(e) => setNewEmp({ ...newEmp, type: e.target.value })} sx={{ mb: 2 }}>
                         <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
                         <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
                     </TextField>
-                    <TextField
-                        fullWidth
-                        label="Annual Leave Entitlement"
-                        margin="normal"
-                        type="number"
-                        value={newEmp.entitlement}
-                        onChange={(e) => setNewEmp({ ...newEmp, entitlement: e.target.value })}
-                        inputProps={{ min: 0, max: 365 }}
-                        sx={{ mb: 2 }}
-                    />
-                    <TextField
-                        fullWidth
-                        label="Join Date"
-                        margin="normal"
-                        type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={newEmp.joinDate}
-                        onChange={(e) => setNewEmp({ ...newEmp, joinDate: e.target.value })}
-                    />
+                    <TextField fullWidth label="Annual Leave Entitlement" margin="normal" type="number" value={newEmp.entitlement} onChange={(e) => setNewEmp({ ...newEmp, entitlement: e.target.value })} inputProps={{ min: 0, max: 365 }} sx={{ mb: 2 }} />
+                    <TextField fullWidth label="Join Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newEmp.joinDate} onChange={(e) => setNewEmp({ ...newEmp, joinDate: e.target.value })} />
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
-                    <Button
-                        onClick={() => setOpenAddEmp(false)}
-                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={handleAddEmployee}
-                        disabled={!newEmp.name}
-                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
-                    >
-                        Add
-                    </Button>
+                    <Button onClick={() => setOpenAddEmp(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
+                    <Button variant="contained" onClick={handleAddEmployee} disabled={!newEmp.name} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Add</Button>
                 </DialogActions>
             </Dialog>
 
-            {/* Edit Employee Dialog */}
+            {/* Other Dialogs (Edit, Add Leave, History) - Condensed for space */}
             <Dialog open={openEditEmp} onClose={() => setOpenEditEmp(false)}>
                 <DialogTitle>Edit Employee</DialogTitle>
                 <DialogContent sx={{ pt: 2 }}>
-                    <TextField
-                        fullWidth label="Name" margin="normal"
-                        value={editEmp.name} onChange={(e) => setEditEmp({ ...editEmp, name: e.target.value })}
-                    />
-                    <TextField
-                        select fullWidth label="Status" margin="normal"
-                        value={editEmp.status} onChange={(e) => setEditEmp({ ...editEmp, status: e.target.value })}
-                    >
-                        <MenuItem value="Active">Active</MenuItem>
-                        <MenuItem value="Inactive">Inactive</MenuItem>
-                    </TextField>
-                    <TextField
-                        select fullWidth label="Employee Type" margin="normal"
-                        value={editEmp.type} onChange={(e) => setEditEmp({ ...editEmp, type: e.target.value })}
-                    >
-                        <MenuItem value="Full-Time">Full-Time (Mon-Fri)</MenuItem>
-                        <MenuItem value="Outsource">Outsource (Calendar Wise)</MenuItem>
-                    </TextField>
-                    <TextField
-                        fullWidth label="Join Date" margin="normal" type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={editEmp.joinDate} onChange={(e) => setEditEmp({ ...editEmp, joinDate: e.target.value })}
-                    />
+                    <TextField fullWidth label="Name" margin="normal" value={editEmp.name} onChange={(e) => setEditEmp({ ...editEmp, name: e.target.value })} />
+                    <TextField select fullWidth label="Status" margin="normal" value={editEmp.status} onChange={(e) => setEditEmp({ ...editEmp, status: e.target.value })}><MenuItem value="Active">Active</MenuItem><MenuItem value="Inactive">Inactive</MenuItem></TextField>
+                    <TextField fullWidth label="Join Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={editEmp.joinDate} onChange={(e) => setEditEmp({ ...editEmp, joinDate: e.target.value })} />
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setOpenEditEmp(false)}>Cancel</Button>
-                    <Button variant="contained" onClick={handleEditEmployee}>Save</Button>
-                </DialogActions>
+                <DialogActions><Button onClick={() => setOpenEditEmp(false)}>Cancel</Button><Button variant="contained" onClick={handleEditEmployee}>Save</Button></DialogActions>
             </Dialog>
 
-
-            {/* Add Leave Dialog */}
             <Dialog
                 open={openAddLeave}
                 onClose={() => setOpenAddLeave(false)}
@@ -511,108 +389,41 @@ const Dashboard = () => {
             >
                 <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>Add Leave for {selectedEmp?.name}</DialogTitle>
                 <DialogContent sx={{ pt: 2 }}>
-                    <TextField
-                        select
-                        fullWidth
-                        label="Leave Type"
-                        margin="normal"
-                        value={newLeave.type}
-                        onChange={(e) => setNewLeave({ ...newLeave, type: e.target.value })}
-                        sx={{ mb: 2 }}
-                    >
+                    <TextField select fullWidth label="Leave Type" margin="normal" value={newLeave.type} onChange={(e) => setNewLeave({ ...newLeave, type: e.target.value })} sx={{ mb: 2 }}>
                         {(Array.isArray(leaveTypes) ? leaveTypes : []).map(type => (
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    <TextField
-                        fullWidth
-                        label="Start Date"
-                        margin="normal"
-                        type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={newLeave.startDate}
-                        onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
-                        sx={{ mb: 2 }}
-                    />
-                    <TextField
-                        fullWidth
-                        label="End Date"
-                        margin="normal"
-                        type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={newLeave.endDate}
-                        onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })}
-                        error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))}
-                        helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''}
-                    />
+                    <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
+                    <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
-                    <Button
-                        onClick={() => setOpenAddLeave(false)}
-                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={handleAddLeave}
-                        disabled={!newLeave.startDate || !newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))}
-                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
-                    >
-                        Submit
-                    </Button>
+                    <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
+                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || !newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
                 </DialogActions>
             </Dialog>
 
-            {/* Leave History Dialog */}
             <LeaveHistoryDialog
                 open={openHistory}
                 onClose={() => setOpenHistory(false)}
                 employee={selectedEmp}
                 leaveRecords={leaveRecords}
                 isAdminMode={isAdminMode}
-                onEditLeave={(leave) => {
-                    setEditLeave({ id: leave.id, type: leave.type, startDate: leave.startDate, endDate: leave.endDate, employeeId: leave.employeeId });
-                    setOpenEditLeave(true);
-                }}
-                onDeleteLeave={(leave) => {
-                    if (window.confirm(`Delete this leave record (${dayjs(leave.startDate).format('DD/MM/YYYY')} - ${dayjs(leave.endDate).format('DD/MM/YYYY')})?`)) {
-                        removeLeave(leave.id);
-                    }
-                }}
+                onEditLeave={(leave) => { setEditLeave({ id: leave.id, type: leave.type, startDate: leave.startDate, endDate: leave.endDate, employeeId: leave.employeeId }); setOpenEditLeave(true); }}
+                onDeleteLeave={(leave) => { if (window.confirm(`Delete this leave record?`)) removeLeave(leave.id); }}
                 onDownloadReport={handleDownloadAgentReport}
             />
 
-            {/* Edit Leave Dialog */}
             <Dialog open={openEditLeave} onClose={() => setOpenEditLeave(false)}>
                 <DialogTitle>Edit Leave Record</DialogTitle>
                 <DialogContent sx={{ pt: 2 }}>
-                    <TextField
-                        select fullWidth label="Leave Type" margin="normal"
-                        value={editLeave.type} onChange={(e) => setEditLeave({ ...editLeave, type: e.target.value })}
-                    >
-                        {(Array.isArray(leaveTypes) ? leaveTypes : []).map(type => (
-                            <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
-                        ))}
+                    <TextField select fullWidth label="Leave Type" margin="normal" value={editLeave.type} onChange={(e) => setEditLeave({ ...editLeave, type: e.target.value })}>
+                        {(Array.isArray(leaveTypes) ? leaveTypes : []).map(type => <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>)}
                     </TextField>
-                    <TextField
-                        fullWidth label="Start Date" margin="normal" type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={editLeave.startDate} onChange={(e) => setEditLeave({ ...editLeave, startDate: e.target.value })}
-                    />
-                    <TextField
-                        fullWidth label="End Date" margin="normal" type="date"
-                        InputLabelProps={{ shrink: true }}
-                        value={editLeave.endDate} onChange={(e) => setEditLeave({ ...editLeave, endDate: e.target.value })}
-                    />
+                    <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={editLeave.startDate} onChange={(e) => setEditLeave({ ...editLeave, startDate: e.target.value })} />
+                    <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={editLeave.endDate} onChange={(e) => setEditLeave({ ...editLeave, endDate: e.target.value })} />
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setOpenEditLeave(false)}>Cancel</Button>
-                    <Button variant="contained" onClick={() => {
-                        updateLeave(editLeave.id, { type: editLeave.type, startDate: editLeave.startDate, endDate: editLeave.endDate });
-                        setOpenEditLeave(false);
-                    }}>Save</Button>
-                </DialogActions>
+                <DialogActions><Button onClick={() => setOpenEditLeave(false)}>Cancel</Button><Button variant="contained" onClick={() => { updateLeave(editLeave.id, { type: editLeave.type, startDate: editLeave.startDate, endDate: editLeave.endDate }); setOpenEditLeave(false); }}>Save</Button></DialogActions>
             </Dialog>
         </Box>
     );

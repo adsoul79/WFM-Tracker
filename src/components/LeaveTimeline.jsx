@@ -4,8 +4,36 @@ import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const LeaveTimeline = ({ employees, leaveRecords }) => {
-    const { leaveTypes } = useAppContext();
+    const { leaveTypes, isHoliday } = useAppContext();
     const [viewMode, setViewMode] = useState('month');
+
+    const coverageStats = useMemo(() => {
+        const total = employees.length || 1;
+        const today = dayjs();
+        const monthEnd = today.add(30, 'day');
+
+        let totalDaysAway = 0;
+        let dayCount = 0;
+
+        let current = today;
+        while (current.isBefore(monthEnd)) {
+            const away = leaveRecords.filter(l => {
+                const s = dayjs(l.startDate);
+                const e = dayjs(l.endDate);
+                return current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day');
+            }).length;
+            totalDaysAway += away;
+            dayCount++;
+            current = current.add(1, 'day');
+        }
+
+        const avgAwayPercent = (totalDaysAway / (total * dayCount)) * 100;
+        return {
+            avgAway: Math.round(avgAwayPercent),
+            status: avgAwayPercent > 30 ? 'Risk' : avgAwayPercent > 15 ? 'Watch' : 'Safe',
+            color: avgAwayPercent > 30 ? '#DC2626' : avgAwayPercent > 15 ? '#F59E0B' : '#16A34A'
+        };
+    }, [employees, leaveRecords]);
 
     const getLeaveColor = (leaveType) => {
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
@@ -85,7 +113,18 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
         <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
             <Box sx={{ p: 2, borderBottom: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>Team Leave Timeline</Typography>
-                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                    <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', bgcolor: '#F8FAFC', px: 2, py: 0.5, borderRadius: '8px', border: '1px solid #F1F5F9' }}>
+                        <Box>
+                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontWeight: 800 }}>Mtd Absence</Typography>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 900 }}>{coverageStats.avgAway}%</Typography>
+                        </Box>
+                        <Divider orientation="vertical" flexItem />
+                        <Box>
+                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontWeight: 800 }}>Status</Typography>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 900, color: coverageStats.color }}>{coverageStats.status}</Typography>
+                        </Box>
+                    </Box>
                     <ToggleButtonGroup
                         value={viewMode}
                         exclusive
@@ -151,17 +190,35 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                             borderRight: '1px solid #F3F4F6',
                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
                                             minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
-                                            bgcolor: [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
+                                            bgcolor: isHoliday(day) ? '#FEF3C7' : [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
                                             position: 'relative',
                                             boxSizing: 'border-box'
                                         }}
                                     >
-                                        <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem', display: 'block' }}>
+                                        {/* Coverage Risk Indicator */}
+                                        <Box sx={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            height: 3,
+                                            bgcolor: (() => {
+                                                const away = leaveRecords.filter(l => {
+                                                    const s = dayjs(l.startDate);
+                                                    const e = dayjs(l.endDate);
+                                                    return day.isSameOrAfter(s, 'day') && day.isSameOrBefore(e, 'day');
+                                                }).length;
+                                                const pct = (away / (employees.length || 1)) * 100;
+                                                return pct > 30 ? '#DC2626' : pct > 15 ? '#F59E0B' : '#16A34A';
+                                            })()
+                                        }} />
+
+                                        <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.75rem', display: 'block', color: isHoliday(day) ? '#92400E' : 'inherit' }}>
                                             {day.format('D')}
                                         </Typography>
                                         {viewMode !== 'day' && (
-                                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'textSecondary', display: 'block' }}>
-                                                {day.format('ddd')}
+                                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: isHoliday(day) ? '#92400E' : 'textSecondary', display: 'block', fontWeight: isHoliday(day) ? 700 : 400 }}>
+                                                {isHoliday(day) ? 'HOL' : day.format('ddd')}
                                             </Typography>
                                         )}
                                     </Box>
@@ -229,7 +286,8 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
                                                             minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                                             height: 40,
-                                                            bgcolor: isLeave ? leaveColor : 'transparent',
+                                                            bgcolor: isLeave ? leaveColor : (isHoliday(day) ? '#FFFBEB' : 'transparent'),
+                                                            borderBottom: isHoliday(day) ? '1px dashed #FDE68A' : 'none',
                                                             opacity: isLeave ? 0.8 : 1,
                                                             cursor: isLeave ? 'pointer' : 'default',
                                                             transition: 'all 0.2s',

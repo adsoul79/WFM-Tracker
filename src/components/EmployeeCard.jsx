@@ -6,7 +6,17 @@ import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit, onDelete, onHistory }) => {
-    const { leaveTypes, getDeductionValue } = useAppContext();
+    const { leaveTypes, getDeductionValue, utilizationGovernance } = useAppContext();
+
+    const gov = useMemo(() => {
+        return utilizationGovernance.find(g => String(g.employeeId) === String(employee.id)) || { label: 'Unknown', color: '#64748B', bg: '#F1F5F9' };
+    }, [utilizationGovernance, employee.id]);
+
+    const status = {
+        label: gov.label,
+        color: gov.color,
+        bg: `${gov.color}15`
+    };
 
     const data = [
         { name: 'Used', value: employee.used },
@@ -14,19 +24,7 @@ const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit,
     ];
 
     const COLORS = ['#E5E7EB', '#4F46E5'];
-
-    // Calculate usage percentage
     const usagePercent = (employee.used / employee.entitlement) * 100;
-
-    // Determine status
-    const getStatus = () => {
-        if (usagePercent === 0) return { label: 'Zero Utilization', color: '#64748B', bg: '#F1F5F9' };
-        if (usagePercent > 75) return { label: 'High Risk', color: '#DC2626', bg: '#FEE2E2' };
-        if (usagePercent > 25) return { label: 'Moderate', color: '#F59E0B', bg: '#FEF3C7' };
-        return { label: 'Healthy', color: '#10B981', bg: '#D1FAE5' };
-    };
-
-    const status = getStatus();
 
     // Generate sparkline data (last 6 months)
     const sparklineData = useMemo(() => {

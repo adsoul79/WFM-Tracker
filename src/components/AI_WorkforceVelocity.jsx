@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { Paper, Typography, Box, LinearProgress } from '@mui/material';
-import { Speed, SouthEast } from '@mui/icons-material';
+import { Paper, Typography, Box, LinearProgress, Tooltip } from '@mui/material';
+import { Speed, SouthEast, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 
@@ -25,11 +24,16 @@ const AI_WorkforceVelocity = () => {
 
     return (
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <Speed sx={{ color: velocity.color, fontSize: 18 }} />
-                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Workforce Velocity
-                </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Speed sx={{ color: velocity.color, fontSize: 18 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Workforce Velocity
+                    </Typography>
+                </Box>
+                <Tooltip title="Measures the frequency of leave submissions. High velocity indicates a rapid increase in bookings within the last 7 days." arrow>
+                    <InfoOutlined sx={{ fontSize: 16, color: '#94A3B8', cursor: 'help' }} />
+                </Tooltip>
             </Box>
 
             <Box sx={{ mb: 2 }}>
