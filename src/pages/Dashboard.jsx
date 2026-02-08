@@ -5,7 +5,10 @@ import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
-import AI_IntelligenceGrid from '../components/AI_IntelligenceGrid';
+import AI_ProjectOverlapModule from '../components/AI_ProjectOverlapModule';
+import AI_SicknessPredictor from '../components/AI_SicknessPredictor';
+import AI_SentimentAnalysis from '../components/AI_SentimentAnalysis';
+import AI_KnowledgeRiskModule from '../components/AI_KnowledgeRiskModule';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
@@ -297,8 +300,24 @@ const Dashboard = () => {
                 </Grid>
             </Grid>
 
-            {/* Strategic Intelligence Panel (AI Cortex) */}
-            <AI_IntelligenceGrid />
+            {/* Specialized AI Intelligence Row */}
+            <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <DataObject sx={{ color: '#6366F1' }} /> Workforce AI Lab
+            </Typography>
+            <Grid container spacing={3} sx={{ mb: 4 }}>
+                <Grid item xs={12} sm={6} md={3}>
+                    <AI_ProjectOverlapModule />
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                    <AI_SicknessPredictor />
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                    <AI_SentimentAnalysis />
+                </Grid>
+                <Grid item xs={12} sm={6} md={3}>
+                    <AI_KnowledgeRiskModule />
+                </Grid>
+            </Grid>
 
 
             {/* Action Buttons */}
