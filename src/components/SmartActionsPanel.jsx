@@ -58,7 +58,7 @@ const SmartActionsPanel = () => {
                 const e = dayjs(l.endDate);
                 return current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day');
             }).length;
-            maxDailyAway = Math.max(maxOverlap, away);
+            maxOverlap = Math.max(maxOverlap, away);
             current = current.add(1, 'day');
         }
 

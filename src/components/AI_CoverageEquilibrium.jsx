@@ -1,3 +1,4 @@
+import React, { useMemo } from 'react';
 import { Paper, Typography, Box, CircularProgress, Tooltip } from '@mui/material';
 import { Balance, DoneAll, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';

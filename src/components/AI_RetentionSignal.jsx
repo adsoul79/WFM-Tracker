@@ -1,3 +1,4 @@
+import React, { useMemo } from 'react';
 import { Paper, Typography, Box, Tooltip } from '@mui/material';
 import { PulseAlert, Psychology, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
