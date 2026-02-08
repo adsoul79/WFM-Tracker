@@ -5,11 +5,11 @@ import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
-import AI_ProjectOverlapModule from '../components/AI_ProjectOverlapModule';
-import AI_SicknessPredictor from '../components/AI_SicknessPredictor';
-import AI_SentimentAnalysis from '../components/AI_SentimentAnalysis';
-import AI_KnowledgeRiskModule from '../components/AI_KnowledgeRiskModule';
-import AI_SmartAlertsModule from '../components/AI_SmartAlertsModule';
+import AI_WorkforceVelocity from '../components/AI_WorkforceVelocity';
+import AI_CoverageEquilibrium from '../components/AI_CoverageEquilibrium';
+import AI_RetentionSignal from '../components/AI_RetentionSignal';
+import AI_EfficiencyFrontier from '../components/AI_EfficiencyFrontier';
+import AI_AnomalyNeuralLink from '../components/AI_AnomalyNeuralLink';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
@@ -301,25 +301,25 @@ const Dashboard = () => {
                 </Grid>
             </Grid>
 
-            {/* Specialized AI Intelligence Row */}
+            {/* Advanced AI Vision Suite Row */}
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
-                <DataObject sx={{ color: '#6366F1' }} /> Workforce AI Lab
+                <DataObject sx={{ color: '#4F46E5' }} /> Advanced AI <span style={{ color: '#4F46E5' }}>Vision Suite</span>
             </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, mb: 4 }}>
-                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <AI_ProjectOverlapModule />
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, mb: 4 }}>
+                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                    <AI_WorkforceVelocity />
                 </Box>
-                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <AI_SicknessPredictor />
+                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                    <AI_CoverageEquilibrium />
                 </Box>
-                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <AI_SentimentAnalysis />
+                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                    <AI_RetentionSignal />
                 </Box>
-                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <AI_KnowledgeRiskModule />
+                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                    <AI_EfficiencyFrontier />
                 </Box>
-                <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <AI_SmartAlertsModule />
+                <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
+                    <AI_AnomalyNeuralLink />
                 </Box>
             </Box>
 
