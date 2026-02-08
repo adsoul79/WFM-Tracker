@@ -1,9 +1,16 @@
-
-import React from 'react';
+import React, { useState } from 'react';
 import { Paper, Typography, Box, Button, TextField, InputAdornment } from '@mui/material';
 import { AutoAwesome, Send } from '@mui/icons-material';
 
 const AI_ConciergeWidget = () => {
+    const [input, setInput] = useState('');
+
+    const handleSend = () => {
+        if (!input.trim()) return;
+        alert(`Cortex Concierge Response:\n\n"I've analyzed your query: '${input}'. I'm currently in 'Insight Mode'. For direct leave booking, please use the Employee Cards below, or ask me again in the v4 release!"`);
+        setInput('');
+    };
+
     return (
         <Paper sx={{ p: 3, borderRadius: '16px', height: '100%', position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #4F46E5 0%, #312E81 100%)', color: 'white' }}>
             <Box sx={{ position: 'relative', zIndex: 1 }}>
@@ -21,11 +28,20 @@ const AI_ConciergeWidget = () => {
                     placeholder="e.g., 'Book leave for next Tuesday'..."
                     variant="outlined"
                     size="small"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                     InputProps={{
                         startAdornment: <InputAdornment position="start"><span style={{ fontSize: '1.2rem' }}>✨</span></InputAdornment>,
                         endAdornment: (
                             <InputAdornment position="end">
-                                <Button size="small" sx={{ minWidth: 'auto', color: 'white' }}><Send fontSize="small" /></Button>
+                                <Button
+                                    size="small"
+                                    onClick={handleSend}
+                                    sx={{ minWidth: 'auto', color: 'white' }}
+                                >
+                                    <Send fontSize="small" />
+                                </Button>
                             </InputAdornment>
                         ),
                         sx: {

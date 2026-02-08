@@ -10,6 +10,10 @@ import AI_ConciergeWidget from './AI_ConciergeWidget';
 import { AutoAwesome, Bolt } from '@mui/icons-material';
 
 const AI_IntelligenceGrid = () => {
+    const handleLiveInsights = () => {
+        alert('Cortex Live Analysis: Fetching real-time workforce telemetry...\n\nStatus: 100% Sync Accuracy\nActive Streams: 12\nAnomaly Detection: Active');
+    };
+
     return (
         <Box sx={{ mb: 4 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -35,6 +39,7 @@ const AI_IntelligenceGrid = () => {
                 <Button
                     variant="contained"
                     size="small"
+                    onClick={handleLiveInsights}
                     startIcon={<Bolt sx={{ fontSize: 16 }} />}
                     sx={{
                         textTransform: 'none',
@@ -50,26 +55,24 @@ const AI_IntelligenceGrid = () => {
                 </Button>
             </Box>
 
-            <Grid container spacing={3}>
-                {/* Row 1 */}
-                <Grid item xs={12} md={4}>
+            <Grid container spacing={2}>
+                {/* Single Row of 6 Widgets */}
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_TrendPulseWidget />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_CapacityForecasterWidget />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_CultureSentinelWidget />
                 </Grid>
-
-                {/* Row 2 */}
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_PolicyComplianceWidget />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_CoverageHeatmapWidget />
                 </Grid>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} sm={6} md={2}>
                     <AI_StrategicAdvisorWidget />
                 </Grid>
 

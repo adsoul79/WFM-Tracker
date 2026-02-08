@@ -65,6 +65,7 @@ const AI_StrategicAdvisorWidget = () => {
                 <Button
                     variant="outlined"
                     fullWidth
+                    onClick={() => alert(`Cortex Strategic Roadmap [Q1-Q2]:\n\n1. Burnout Prevention Protocol (Active)\n2. Talent Retention Analysis (Beta)\n3. Automated Coverage Balancing (Development)\n4. Predictive Hiring Forecasting (Planned)`)}
                     endIcon={<ArrowForward />}
                     sx={{
                         textTransform: 'none',
