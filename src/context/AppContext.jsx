@@ -89,7 +89,8 @@ export const AppProvider = ({ children }) => {
     ];
 
     const defaultHolidays = [
-        { id: 1, name: 'New Year', startDate: '2026-01-01', endDate: '2026-01-01' }
+        { id: 1, name: 'New Year', startDate: '2026-01-01', endDate: '2026-01-01' },
+        { id: 2, name: 'Spring Holiday', startDate: '2026-03-20', endDate: '2026-03-22' }
     ];
 
     /* ---------------- LOAD INITIAL DATA ---------------- */
@@ -253,15 +254,54 @@ export const AppProvider = ({ children }) => {
         });
         if (dataChanged) localPublicHolidays = filteredHolidays;
 
-        // 2. Ensure Amna Al Zubaidi exists and her leave is correctly recorded
+        // 2. Ensure required employees exist
         let amna = localEmployees.find(e => e.name.toLowerCase().includes('amna'));
+        let jahfer = localEmployees.find(e => e.name.toLowerCase().includes('jahfer'));
+        
+        // Create Amna if she doesn't exist
+        if (!amna) {
+            console.log('[Data Repair] Creating Amna Al Zubaidi');
+            amna = {
+                id: String(Date.now()),
+                name: 'Amna Al Zubaidi',
+                role: 'Employee',
+                entitlement: 33,
+                used: 0,
+                type: 'Full-Time',
+                workPattern: '5-day',
+                joinDate: '2026-01-15',
+                status: 'Active'
+            };
+            localEmployees.push(amna);
+            dataChanged = true;
+        }
+        
+        // Create Jahfer if he doesn't exist
+        if (!jahfer) {
+            console.log('[Data Repair] Creating Jahfer Sadiq');
+            jahfer = {
+                id: String(Date.now() + 1),
+                name: 'Jahfer Sadiq',
+                role: 'Employee',
+                entitlement: 33,
+                used: 0,
+                type: 'Full-Time',
+                workPattern: '5-day',
+                joinDate: '2026-01-15',
+                status: 'Active'
+            };
+            localEmployees.push(jahfer);
+            dataChanged = true;
+        }
+
+        // 3. Ensure Amna Al Zubaidi's leave is correctly recorded
         if (amna) {
             const amnaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(amna.id));
             const targetLeave = amnaLeaves.find(l => l.startDate === '2026-03-16' && l.endDate === '2026-03-27');
             if (!targetLeave) {
                 console.log('[Data Repair] Creating missing leave record for Amna');
                 localLeaveRecords = [...localLeaveRecords, {
-                    id: String(Date.now()),
+                    id: String(Date.now() + 2),
                     employeeId: String(amna.id),
                     type: 'Annual',
                     startDate: '2026-03-16',
@@ -272,7 +312,25 @@ export const AppProvider = ({ children }) => {
             }
         }
 
-        // 3. Canonicalize Types
+        // 4. Ensure Jahfer Sadiq's leave is correctly recorded
+        if (jahfer) {
+            const jahferLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(jahfer.id));
+            const targetLeave = jahferLeaves.find(l => l.startDate === '2026-03-18' && l.endDate === '2026-03-25');
+            if (!targetLeave) {
+                console.log('[Data Repair] Creating missing leave record for Jahfer');
+                localLeaveRecords = [...localLeaveRecords, {
+                    id: String(Date.now() + 3),
+                    employeeId: String(jahfer.id),
+                    type: 'Annual',
+                    startDate: '2026-03-18',
+                    endDate: '2026-03-25',
+                    status: 'Approved'
+                }];
+                dataChanged = true;
+            }
+        }
+
+        // 5. Canonicalize Types
         const canonicalTypes = {
             'annual': 'ANNUAL', 'sick': 'SICK', 'half day': 'HALF', 'half': 'HALF',
             'hd': 'HALF', 'holiday': 'HOLIDAY', 'public holiday': 'HOLIDAY',
@@ -297,7 +355,7 @@ export const AppProvider = ({ children }) => {
             return lt;
         });
 
-        // 4. Rashed Al Hammadi Fix
+        // 6. Rashed Al Hammadi Fix
         const rashed = localEmployees.find(e => e.name.toLowerCase().includes('rashed'));
         if (rashed) {
             localLeaveRecords = localLeaveRecords.map(l => {
@@ -310,7 +368,7 @@ export const AppProvider = ({ children }) => {
             });
         }
 
-        // 5. Audit Trail Timestamps
+        // 7. Audit Trail Timestamps
         localLeaveRecords = localLeaveRecords.map(l => {
             const needsSubmission = !l.submissionDate;
             const needsApproval = l.status === 'Approved' && !l.approvedAt;
@@ -324,7 +382,7 @@ export const AppProvider = ({ children }) => {
             return l;
         });
 
-        // 6. Fatima Al Shehhi Fix (4022-day anomaly)
+        // 8. Fatima Al Shehhi Fix (4022-day anomaly)
         const fatima = localEmployees.find(e => e.name.toLowerCase().includes('fatima') && e.name.toLowerCase().includes('shehhi'));
         if (fatima) {
             const legacyDate = dayjs('2026-01-01');

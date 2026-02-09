@@ -29,7 +29,15 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                     const hasLeave = leaveRecords.some(l => {
                         const start = dayjs(l.startDate);
                         const end = dayjs(l.endDate);
-                        return day.isSame(start, 'day') || day.isAfter(start, 'day') && day.isBefore(end.add(1, 'day'), 'day');
+                        const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
+                        
+                        const inRange = day.isSame(start, 'day') || day.isAfter(start, 'day') && day.isBefore(end.add(1, 'day'), 'day');
+                        if (!inRange) return false;
+                        
+                        // Hide on weekends/holidays for Full-Time staff
+                        const isOutsource = emp?.type === 'Outsource';
+                        const isWorkingDay = day.day() !== 0 && day.day() !== 6 && !isHoliday(day);
+                        return isOutsource || isWorkingDay;
                     });
                     const holiday = typeof isHoliday === 'function' && isHoliday(day);
                     const isWeekend = [0, 6].includes(day.day()); // Sunday = 0, Saturday = 6

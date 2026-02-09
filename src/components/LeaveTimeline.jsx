@@ -325,7 +325,8 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             borderRight: '1px solid #F3F4F6',
                                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
                                                             height: 40,
-                                                            bgcolor: isLeave ? leaveColor : (isHoliday(day) ? '#FFFBEB' : 'transparent'),
+                                                            // Fix: Prioritize Holiday/Official Leave color over user leave color if it's a holiday
+                                                            bgcolor: isHoliday(day) ? '#FEF3C7' : (isLeave ? leaveColor : 'transparent'),
                                                             borderBottom: isHoliday(day) ? '1px dashed #FDE68A' : 'none',
                                                             opacity: isLeave ? 0.8 : 1,
                                                             cursor: isLeave ? 'pointer' : 'default',

@@ -139,8 +139,8 @@ const DecisionIntelligenceTool = () => {
                                 cy="100%"
                                 startAngle={180}
                                 endAngle={0}
-                                innerRadius={60}
-                                outerRadius={80}
+                                innerRadius={80}
+                                outerRadius={110}
                                 paddingAngle={5}
                                 dataKey="value"
                             >
@@ -154,7 +154,7 @@ const DecisionIntelligenceTool = () => {
                     </ResponsiveContainer>
                     {/* Center Label (Total) */}
                     <Box sx={{ position: 'absolute', bottom: 0, left: '50%', transform: 'translate(-50%, -10px)', textAlign: 'center' }}>
-                        <Typography variant="h4" sx={{ fontWeight: 900, color: '#1E293B', lineHeight: 1 }}>
+                        <Typography variant="h5" sx={{ fontWeight: 900, color: '#1E293B', lineHeight: 1 }}>
                             {leaveRecords.filter(l => {
                                 const lStart = dayjs(l.startDate);
                                 const lEnd = dayjs(l.endDate);

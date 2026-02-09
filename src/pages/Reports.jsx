@@ -819,8 +819,11 @@ const Reports = () => {
                     totalDays,
                     count,
                     avg,
-                    { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
-                    { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
+                    // Formulas commented out to prevent "Cannot access 'H'" error
+                    // { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
+                    "Risk Score Pending",
+                    // { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
+                    "Risk Tier Pending",
                     // { f: 'IF(H' + rowNum + '="Intervention","Immediate Welfare Check","Standard Support")' }
                     "Recommendation Pending"
                 ]], { origin: `B${rowNum}` });
