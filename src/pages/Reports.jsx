@@ -695,6 +695,15 @@ const Reports = () => {
 
     const handleGeneratePDFReport = () => {
         try {
+            console.log('Generating PDF Report...');
+            console.log('Employees:', employees?.length);
+            console.log('Leave Records (Filtered):', leaveRecords?.length);
+
+            if (!leaveRecords || leaveRecords.length === 0) {
+                alert('No leave records found for the selected period. Report cannot be generated.');
+                return;
+            }
+
             const data = {
                 employees,
                 leaveRecords, // Use filtered records (already aliased in component scope)
@@ -706,121 +715,134 @@ const Reports = () => {
             };
             const generator = new PDFReportGenerator(data);
             generator.generate();
+            console.log('PDF Generation initiated.');
         } catch (error) {
             console.error('Failed to generate PDF report:', error);
-            alert('Failed to generate PDF report. Please check the console for details.');
+            alert(`Failed to generate PDF report: ${error.message}`);
         }
     };
 
     const handleExportExcel = () => {
-        const today = dayjs();
-        const workbook = XLSX.utils.book_new();
+        try {
+            console.log('Exporting Excel...');
+            if (!leaveRecords || leaveRecords.length === 0) {
+                alert('No leave records to export for this period.');
+                return;
+            }
 
-        // --- SHEET 1: LeaveData (Raw Historical Fidelity) ---
-        // use 'leaveRecords' which is now filtered
-        const leaveDataRows = leaveRecords.map(l => {
-            const emp = employees.find(e => String(e.id) === String(l.employeeId));
-            return {
-                'Employee_Name': emp?.name || 'Unknown',
-                'ID': emp?.id || 'N/A',
-                'Department': emp?.role || 'Tawasol', // Using role as Dept for this context
-                'Type': l.type,
-                'Start_Date': l.startDate,
-                'End_Date': l.endDate,
-                'Days': Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type))).toFixed(2)),
-                'Status': l.status
-            };
-        });
-        const wsData = XLSX.utils.json_to_sheet(leaveDataRows);
+            const today = dayjs();
+            const workbook = XLSX.utils.book_new();
 
-        // --- SHEET 2: Calculations (The Engine Room) ---
-        const calculationsAOA = [
-            ['Reference', 'Value', 'Category', 'Count'],
-            ['Today', today.format('YYYY-MM-DD'), 'Total Employees', employees.length],
-            ['', '', '', ''],
-            ['Leave Type Filter', 'Total Days', 'Department Filter', 'Total Days'],
-            ['Annual', '', 'Engineering', ''],
-            ['Sick', '', 'Sales', ''],
-            ['Parental', '', 'Marketing', ''],
-            ['Unpaid', '', 'HR', ''],
-            ['Bereavement', '', 'Finance', ''],
-            ['Training', '', 'Operations', '']
-        ];
-        const wsCalc = XLSX.utils.aoa_to_sheet(calculationsAOA);
+            // --- SHEET 1: LeaveData (Raw Historical Fidelity) ---
+            // use 'leaveRecords' which is now filtered
+            const leaveDataRows = leaveRecords.map(l => {
+                const emp = employees.find(e => String(e.id) === String(l.employeeId));
+                return {
+                    'Employee_Name': emp?.name || 'Unknown',
+                    'ID': emp?.id || 'N/A',
+                    'Department': emp?.role || 'Tawasol', // Using role as Dept for this context
+                    'Type': l.type,
+                    'Start_Date': l.startDate,
+                    'End_Date': l.endDate,
+                    'Days': Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type))).toFixed(2)),
+                    'Status': l.status
+                };
+            });
+            const wsData = XLSX.utils.json_to_sheet(leaveDataRows);
 
-        // --- SHEET 3: Dashboard (The Executive Cockpit) ---
-        const wsDash = XLSX.utils.aoa_to_sheet([['TAWASOL - WORKFORCE INTELLIGENCE COCKPIT (V4)']]);
+            // --- SHEET 2: Calculations (The Engine Room) ---
+            const calculationsAOA = [
+                ['Reference', 'Value', 'Category', 'Count'],
+                ['Today', today.format('YYYY-MM-DD'), 'Total Employees', employees.length],
+                ['', '', '', ''],
+                ['Leave Type Filter', 'Total Days', 'Department Filter', 'Total Days'],
+                ['Annual', '', 'Engineering', ''],
+                ['Sick', '', 'Sales', ''],
+                ['Parental', '', 'Marketing', ''],
+                ['Unpaid', '', 'HR', ''],
+                ['Bereavement', '', 'Finance', ''],
+                ['Training', '', 'Operations', '']
+            ];
+            const wsCalc = XLSX.utils.aoa_to_sheet(calculationsAOA);
 
-        // Row 3: KPI Headers
-        XLSX.utils.sheet_add_aoa(wsDash, [['ACTIVE LEAVES', '', 'TOTAL LEAVE DAYS', '', 'AVG LEAVE/EMP', '', '% ON LEAVE', '', 'HIGH RISK ALERTS']], { origin: 'A3' });
+            // --- SHEET 3: Dashboard (The Executive Cockpit) ---
+            const wsDash = XLSX.utils.aoa_to_sheet([['TAWASOL - WORKFORCE INTELLIGENCE COCKPIT (V4)']]);
 
-        // Row 4: KPI Values (Formulas)
-        wsDash['A4'] = { f: `SUMPRODUCT((LeaveData!$E$2:$E$1000<=Calculations!$B$2)*(LeaveData!$F$2:$F$1000>=Calculations!$B$2))` };
-        wsDash['C4'] = { f: `SUM(LeaveData!$G$2:$G$1000)` };
-        wsDash['E4'] = { f: `ROUND(C4/Calculations!$D$2,1)` };
-        wsDash['G4'] = { f: `TEXT(A4/Calculations!$D$2,"0%")` };
-        wsDash['I4'] = { f: `SUMPRODUCT((COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000)>=5)*1/COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000))` };
+            // Row 3: KPI Headers
+            XLSX.utils.sheet_add_aoa(wsDash, [['ACTIVE LEAVES', '', 'TOTAL LEAVE DAYS', '', 'AVG LEAVE/EMP', '', '% ON LEAVE', '', 'HIGH RISK ALERTS']], { origin: 'A3' });
 
-        // --- Chart Data Ranges (Strategic Intelligence) ---
-        // 1. Leave Type Distribution (B10:C16)
-        const leaveTypes = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
-        const leaveTypeData = leaveTypes.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
-        XLSX.utils.sheet_add_aoa(wsDash, [['TYPE', 'DAYS'], ...leaveTypeData], { origin: 'B10' });
+            // Row 4: KPI Values (Formulas)
+            wsDash['A4'] = { f: `SUMPRODUCT((LeaveData!$E$2:$E$1000<=Calculations!$B$2)*(LeaveData!$F$2:$F$1000>=Calculations!$B$2))` };
+            wsDash['C4'] = { f: `SUM(LeaveData!$G$2:$G$1000)` };
+            wsDash['E4'] = { f: `ROUND(C4/Calculations!$D$2,1)` };
+            wsDash['G4'] = { f: `TEXT(A4/Calculations!$D$2,"0%")` };
+            wsDash['I4'] = { f: `SUMPRODUCT((COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000)>=5)*1/COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000))` };
 
-        // 2. Department Distribution (E10:F16)
-        const departments = ['Engineering', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations'];
-        const deptData = departments.map(d => [d, { f: `SUMIF(LeaveData!$C$2:$C$1000,"${d}",LeaveData!$G$2:$G$1000)` }]);
-        XLSX.utils.sheet_add_aoa(wsDash, [['DEPT', 'DAYS'], ...deptData], { origin: 'E10' });
+            // --- Chart Data Ranges (Strategic Intelligence) ---
+            // 1. Leave Type Distribution (B10:C16)
+            const leaveTypes = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
+            const leaveTypeData = leaveTypes.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
+            XLSX.utils.sheet_add_aoa(wsDash, [['TYPE', 'DAYS'], ...leaveTypeData], { origin: 'B10' });
 
-        // 3. Risk Tier Distribution (K10:L13)
-        XLSX.utils.sheet_add_aoa(wsDash, [
-            ['TIER', 'COUNT'],
-            ['Stable', { f: `COUNTIF(G26:G1000,"Stable")` }],
-            ['Monitor', { f: `COUNTIF(G26:G1000,"Monitor")` }],
-            ['Intervention', { f: `COUNTIF(G26:G1000,"Intervention")` }]
-        ], { origin: 'K10' });
+            // 2. Department Distribution (E10:F16)
+            const departments = ['Engineering', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations'];
+            const deptData = departments.map(d => [d, { f: `SUMIF(LeaveData!$C$2:$C$1000,"${d}",LeaveData!$G$2:$G$1000)` }]);
+            XLSX.utils.sheet_add_aoa(wsDash, [['DEPT', 'DAYS'], ...deptData], { origin: 'E10' });
 
-        // --- Strategic Risk Profiling Table (B25:H50) ---
-        XLSX.utils.sheet_add_aoa(wsDash, [['--- STRATEGIC RISK PROFILING ---']], { origin: 'B24' });
-        XLSX.utils.sheet_add_aoa(wsDash, [['Employee Name', 'Dept', 'Total Days', 'Leave Count', 'Avg Length', 'Risk Score', 'Risk Tier', 'Recommendation']], { origin: 'B25' });
+            // 3. Risk Tier Distribution (K10:L13)
+            XLSX.utils.sheet_add_aoa(wsDash, [
+                ['TIER', 'COUNT'],
+                ['Stable', { f: `COUNTIF(G26:G1000,"Stable")` }],
+                ['Monitor', { f: `COUNTIF(G26:G1000,"Monitor")` }],
+                ['Intervention', { f: `COUNTIF(G26:G1000,"Intervention")` }]
+            ], { origin: 'K10' });
 
-        employees.forEach((emp, index) => {
-            const rowNum = 26 + index;
-            // Use filtered filteredLeaveRecords for consistency with other reports, or raw leaveRecords?
-            // "Cockpit" usually implies current status, but filtered is better if user selected a period.
-            const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
-            const totalDays = empLeaves.reduce((sum, l) => {
-                const multiplier = getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type));
-                return sum + (calculateUsedDays(l.startDate, l.endDate, emp.type) * multiplier);
-            }, 0);
-            const count = empLeaves.length;
-            const avg = count > 0 ? (totalDays / count).toFixed(1) : 0;
+            // --- Strategic Risk Profiling Table (B25:H50) ---
+            XLSX.utils.sheet_add_aoa(wsDash, [['--- STRATEGIC RISK PROFILING ---']], { origin: 'B24' });
+            XLSX.utils.sheet_add_aoa(wsDash, [['Employee Name', 'Dept', 'Total Days', 'Leave Count', 'Avg Length', 'Risk Score', 'Risk Tier', 'Recommendation']], { origin: 'B25' });
 
-            XLSX.utils.sheet_add_aoa(wsDash, [[
-                emp.name,
-                emp.role,
-                totalDays,
-                count,
-                avg,
-                { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
-                { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
-                { f: `IF(H${rowNum}="Intervention","Immediate Welfare Check","Standard Support")` }
-            ]], { origin: `B${rowNum}` });
-        });
+            employees.forEach((emp, index) => {
+                const rowNum = 26 + index;
+                // Use filtered filteredLeaveRecords for consistency with other reports, or raw leaveRecords?
+                // "Cockpit" usually implies current status, but filtered is better if user selected a period.
+                const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
+                const totalDays = empLeaves.reduce((sum, l) => {
+                    const multiplier = getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type));
+                    return sum + (calculateUsedDays(l.startDate, l.endDate, emp.type) * multiplier);
+                }, 0);
+                const count = empLeaves.length;
+                const avg = count > 0 ? (totalDays / count).toFixed(1) : 0;
 
-        // --- Assemble Workbook ---
-        XLSX.utils.book_append_sheet(workbook, wsDash, "Dashboard");
-        XLSX.utils.book_append_sheet(workbook, wsCalc, "Calculations");
-        XLSX.utils.book_append_sheet(workbook, wsData, "LeaveData");
+                XLSX.utils.sheet_add_aoa(wsDash, [[
+                    emp.name,
+                    emp.role,
+                    totalDays,
+                    count,
+                    avg,
+                    { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
+                    { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
+                    { f: `IF(H${rowNum}="Intervention","Immediate Welfare Check","Standard Support")` }
+                ]], { origin: `B${rowNum}` });
+            });
 
-        // Styling hints (Column widths)
-        if (wsDash['!cols'] === undefined) wsDash['!cols'] = [];
-        wsDash['!cols'] = [{ wch: 2 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 30 }];
+            // --- Assemble Workbook ---
+            XLSX.utils.book_append_sheet(workbook, wsDash, "Dashboard");
+            XLSX.utils.book_append_sheet(workbook, wsCalc, "Calculations");
+            XLSX.utils.book_append_sheet(workbook, wsData, "LeaveData");
 
-        if (wsData['!cols'] === undefined) wsData['!cols'] = [];
-        wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 12 }];
+            // Styling hints (Column widths)
+            if (wsDash['!cols'] === undefined) wsDash['!cols'] = [];
+            wsDash['!cols'] = [{ wch: 2 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 30 }];
 
-        XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_v4_${today.format('YYYY_MM_DD')}.xlsx`);
+            if (wsData['!cols'] === undefined) wsData['!cols'] = [];
+            wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 12 }];
+
+            XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_v4_${today.format('YYYY_MM_DD')}.xlsx`);
+            console.log('Excel Export successful.');
+        } catch (error) {
+            console.error('Failed to export Excel:', error);
+            alert(`Failed to export Excel: ${error.message}`);
+        }
     };
 
     const SectionWrapper = ({ id, children }) => (
