@@ -189,12 +189,12 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                     <Box
                                         key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
                                         sx={{
-                                            flex: 1,
+                                            flex: '0 0 auto',
+                                            width: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                             textAlign: 'center',
                                             p: 1,
                                             borderRight: '1px solid #F3F4F6',
                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
-                                            minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                             bgcolor: isHoliday(day) ? '#FEF3C7' : [0, 6].includes(day.day()) ? '#F3F4F6' : day.isSame(dayjs(), 'day') ? '#EFF6FF' : 'transparent',
                                             position: 'relative',
                                             boxSizing: 'border-box'
@@ -289,11 +289,11 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                 >
                                                     <Box
                                                         sx={{
-                                                            flex: 1,
+                                                            flex: '0 0 auto',
+                                                            width: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                                             boxSizing: 'border-box',
                                                             borderRight: '1px solid #F3F4F6',
                                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
-                                                            minWidth: viewMode === 'day' ? 120 : viewMode === 'week' ? 60 : 30,
                                                             height: 40,
                                                             bgcolor: isLeave ? leaveColor : (isHoliday(day) ? '#FFFBEB' : 'transparent'),
                                                             borderBottom: isHoliday(day) ? '1px dashed #FDE68A' : 'none',
