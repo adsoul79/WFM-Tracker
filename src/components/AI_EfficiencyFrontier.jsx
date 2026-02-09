@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Paper, Typography, Box, Tooltip } from '@mui/material';
-import { DataExploration, BlurOn, InfoOutlined } from '@mui/icons-material';
+import { Insights, BlurOn, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 
 const AI_EfficiencyFrontier = () => {
@@ -21,7 +21,7 @@ const AI_EfficiencyFrontier = () => {
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <BlurOn sx={{ color: efficiency.color, fontSize: 18 }} />
+                    <Insights sx={{ color: '#7C3AED', fontSize: 18 }} />
                     <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         Efficiency Frontier
                     </Typography>
