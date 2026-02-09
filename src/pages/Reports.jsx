@@ -14,7 +14,7 @@ import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
 
 const Reports = () => {
-    const { employees, leaveRecords, leaveTypes, publicHolidays, calculateUsedDays } = useAppContext();
+    const { employees, leaveRecords, leaveTypes, publicHolidays, calculateUsedDays, getDeductionValue } = useAppContext();
     const [activeReport, setActiveReport] = useState('executive-workforce');
 
     // --- SHARED DATA LOGIC ---
@@ -28,21 +28,25 @@ const Reports = () => {
             for (let i = 0; i < 30; i++) {
                 const date = now.add(i, 'day');
                 const dateStr = date.format('YYYY-MM-DD');
-                const onLeave = leaveRecords.filter(l => {
+                const capacityLost = leaveRecords.reduce((acc, l) => {
                     const start = dayjs(l.startDate);
                     const end = dayjs(l.endDate);
-                    return (date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
-                        (date.isSame(end, 'day') || date.isBefore(end, 'day'));
-                }).length;
+                    if ((date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
+                        (date.isSame(end, 'day') || date.isBefore(end, 'day'))) {
+                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                        return acc + getDeductionValue(lType);
+                    }
+                    return acc;
+                }, 0);
 
-                const available = employees.filter(e => e.status !== 'Inactive').length - onLeave;
+                const available = employees.filter(e => e.status !== 'Inactive').length - capacityLost;
                 const availabilityPercent = Math.round((available / employees.length) * 100);
 
                 days.push({
                     date: date.format('DD MMM'),
                     availability: availabilityPercent,
-                    onLeave,
-                    available
+                    onLeave: Number(capacityLost.toFixed(1)),
+                    available: Number(available.toFixed(1))
                 });
             }
             return days;
@@ -95,20 +99,24 @@ const Reports = () => {
             const timeline = [];
             for (let i = 0; i < 90; i++) {
                 const date = now.add(i, 'day');
-                const onLeaveCount = leaveRecords.filter(l => {
+                const capacityLost = leaveRecords.reduce((acc, l) => {
                     const start = dayjs(l.startDate);
                     const end = dayjs(l.endDate);
-                    return (date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
-                        (date.isSame(end, 'day') || date.isBefore(end, 'day'));
-                }).length;
+                    if ((date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
+                        (date.isSame(end, 'day') || date.isBefore(end, 'day'))) {
+                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                        return acc + getDeductionValue(lType);
+                    }
+                    return acc;
+                }, 0);
 
-                const coverage = employees.length > 0 ? ((employees.length - onLeaveCount) / employees.length) * 100 : 100;
+                const coverage = employees.length > 0 ? ((employees.length - capacityLost) / employees.length) * 100 : 100;
 
                 if (coverage < 80) {
                     timeline.push({
                         date: date.format('YYYY-MM-DD'),
                         formattedDate: date.format('DD MMM YYYY'),
-                        onLeave: onLeaveCount,
+                        onLeave: Number(capacityLost.toFixed(1)),
                         coverage: Math.round(coverage),
                         riskLevel: coverage < 60 ? 'High' : coverage < 75 ? 'Medium' : 'Low'
                     });
@@ -264,16 +272,20 @@ const Reports = () => {
             const next7Days = [];
             for (let i = 0; i < 7; i++) {
                 const date = now.add(i, 'day');
-                const onLeaveCount = leaveRecords.filter(l => {
+                const capacityLost = leaveRecords.reduce((acc, l) => {
                     const start = dayjs(l.startDate);
                     const end = dayjs(l.endDate);
-                    return (date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
-                        (date.isSame(end, 'day') || date.isBefore(end, 'day'));
-                }).length;
+                    if ((date.isSame(start, 'day') || date.isAfter(start, 'day')) &&
+                        (date.isSame(end, 'day') || date.isBefore(end, 'day'))) {
+                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                        return acc + getDeductionValue(lType);
+                    }
+                    return acc;
+                }, 0);
 
                 next7Days.push({
                     day: date.format('ddd DD'),
-                    available: employees.length - onLeaveCount,
+                    available: Number((employees.length - capacityLost).toFixed(1)),
                     total: employees.length
                 });
             }
@@ -474,11 +486,15 @@ const Reports = () => {
     // 10. Executive Narrative Summary (AI Pattern)
     const ExecutiveNarrativeSummary = () => {
         const narrative = useMemo(() => {
-            const totalOnLeaveToday = leaveRecords.filter(l => {
+            const totalCapacityLostToday = leaveRecords.reduce((acc, l) => {
                 const s = dayjs(l.startDate);
                 const e = dayjs(l.endDate);
-                return now.isAfter(s.subtract(1, 'day')) && now.isBefore(e.add(1, 'day'));
-            }).length;
+                if (now.isAfter(s.subtract(1, 'day')) && now.isBefore(e.add(1, 'day'))) {
+                    const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                    return acc + getDeductionValue(lType);
+                }
+                return acc;
+            }, 0);
 
             const highUtilityCount = employees.filter(e => e.used > (e.entitlement * 0.8)).length;
 
@@ -494,7 +510,7 @@ const Reports = () => {
             }
 
             return {
-                today: totalOnLeaveToday,
+                today: Number(totalCapacityLostToday.toFixed(1)),
                 highUtility: highUtilityCount,
                 lateSubs: lateSubmissions,
                 avgSLA
@@ -619,7 +635,7 @@ const Reports = () => {
                 'Type': l.type,
                 'Start_Date': l.startDate,
                 'End_Date': l.endDate,
-                'Days': calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time'),
+                'Days': Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type))).toFixed(2)),
                 'Status': l.status
             };
         });
@@ -679,7 +695,10 @@ const Reports = () => {
         employees.forEach((emp, index) => {
             const rowNum = 26 + index;
             const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
-            const totalDays = empLeaves.reduce((sum, l) => sum + calculateUsedDays(l.startDate, l.endDate, emp.type), 0);
+            const totalDays = empLeaves.reduce((sum, l) => {
+                const multiplier = getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type));
+                return sum + (calculateUsedDays(l.startDate, l.endDate, emp.type) * multiplier);
+            }, 0);
             const count = empLeaves.length;
             const avg = count > 0 ? (totalDays / count).toFixed(1) : 0;
 

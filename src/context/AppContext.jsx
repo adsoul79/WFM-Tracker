@@ -83,7 +83,7 @@ export const AppProvider = ({ children }) => {
 
     const defaultLeaveTypes = [
         { id: '1', name: 'Annual', code: 'ANNUAL', entitlement: 30, color: '#4F46E5', isDeductible: true, deductionValue: 1 },
-        { id: '2', name: 'Sick', code: 'SICK', entitlement: 15, color: '#EF4444', isDeductible: false, deductionValue: 0 },
+        { id: '2', name: 'Sick', code: 'SICK', entitlement: 15, color: '#EF4444', isDeductible: false, deductionValue: 1 },
         { id: '3', name: 'Half Day', code: 'HALF', entitlement: 0, color: '#10B981', isDeductible: true, deductionValue: 0.45 },
         { id: '4', name: 'Public Holiday', code: 'HOLIDAY', entitlement: 0, color: '#F59E0B', isDeductible: false, deductionValue: 0 }
     ];
@@ -116,7 +116,7 @@ export const AppProvider = ({ children }) => {
             const loadedTypes = parseSafely(types, defaultLeaveTypes);
             const migratedTypes = loadedTypes.map(t => ({
                 ...t,
-                deductionValue: t.deductionValue !== undefined ? t.deductionValue : (t.code === 'Half Day' ? 0.45 : 1)
+                deductionValue: (t.code === 'SICK' && (t.deductionValue === 0 || t.deductionValue === undefined)) ? 1 : (t.deductionValue !== undefined ? t.deductionValue : (t.code === 'HALF' ? 0.45 : 1))
             }));
             setLeaveTypes(migratedTypes);
             setPublicHolidays(parseSafely(holidays, defaultHolidays));
@@ -151,11 +151,11 @@ export const AppProvider = ({ children }) => {
                     if (data && typeof data === 'object') {
                         setEmployees(Array.isArray(data.employees) ? data.employees : defaultEmployees);
                         setLeaveRecords(Array.isArray(data.leaveRecords) ? data.leaveRecords : []);
-                        // Migration: Ensure deductionValue exists
+                        // Migration: Ensure deductionValue exists and fix SICK zero values
                         const loadedTypes = Array.isArray(data.leaveTypes) ? data.leaveTypes : defaultLeaveTypes;
                         const migratedTypes = loadedTypes.map(t => ({
                             ...t,
-                            deductionValue: t.deductionValue !== undefined ? t.deductionValue : (t.code === 'Half Day' ? 0.45 : 1)
+                            deductionValue: (t.code === 'SICK' && (t.deductionValue === 0 || t.deductionValue === undefined)) ? 1 : (t.deductionValue !== undefined ? t.deductionValue : (t.code === 'HALF' ? 0.45 : 1))
                         }));
                         setLeaveTypes(migratedTypes);
                         setPublicHolidays(Array.isArray(data.publicHolidays) ? data.publicHolidays : defaultHolidays);

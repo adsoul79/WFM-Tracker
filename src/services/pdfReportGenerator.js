@@ -76,7 +76,25 @@ class PDFReportGenerator {
             }
             current = current.add(1, 'day');
         }
-        return count;
+    }
+
+    // Helper: Standardized deduction value retrieval
+    getDeductionValue(leaveType) {
+        if (!leaveType) return 1;
+        const code = String(leaveType.code || '').toLowerCase();
+        const name = String(leaveType.name || '').toLowerCase();
+
+        if (code === 'half' || code === 'hd' || code === 'half day' || name.includes('half day')) {
+            const val = Number(leaveType.deductionValue);
+            return (isNaN(val) || val <= 0) ? 0.45 : val;
+        }
+
+        const val = Number(leaveType.deductionValue);
+        // Special case for SICK: if it's 0 (legacy or mistake), we show 1 day in history/reports
+        const codeStr = String(leaveType.code || '').toUpperCase();
+        if (codeStr === 'SICK' && (isNaN(val) || val === 0)) return 1;
+
+        return (isNaN(val) || val < 0) ? 1 : val;
     }
 
     // Helper: Set font
@@ -874,15 +892,17 @@ class PDFReportGenerator {
                 }
 
                 const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-                // Use calculateUsedDays with employee type for correct counting
-                const days = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
+                const leaveType = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === String(leave.type).toUpperCase());
+                const multiplier = this.getDeductionValue(leaveType);
+                const rawDays = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
+                const actualDays = Number((rawDays * multiplier).toFixed(2));
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);
-                this.doc.text(leave.type, curX, this.currentY); curX += colWidths[0];
+                this.doc.text(String(leave.type).toUpperCase(), curX, this.currentY); curX += colWidths[0];
                 this.doc.text(dayjs(leave.startDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[1];
                 this.doc.text(dayjs(leave.endDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[2];
-                this.doc.text(days.toString(), curX, this.currentY); curX += colWidths[3];
+                this.doc.text(actualDays.toString(), curX, this.currentY); curX += colWidths[3];
 
                 this.doc.setFillColor(...(status === 'Approved' ? this.colors.success : this.colors.accent));
                 this.doc.circle(curX + 2, this.currentY - 1, 1.5, 'F');

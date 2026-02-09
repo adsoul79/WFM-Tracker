@@ -5,7 +5,7 @@ import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 
 const SmartActionsPanel = () => {
-    const { employees, leaveRecords, leaveTypes } = useAppContext();
+    const { employees, leaveRecords, leaveTypes, getDeductionValue } = useAppContext();
     const [simOpen, setSimOpen] = useState(false);
     const [simEmp, setSimEmp] = useState('');
     const [simRange, setSimRange] = useState({ start: '', end: '' });
@@ -19,19 +19,23 @@ const SmartActionsPanel = () => {
         let minAway = 999;
 
         for (let i = 0; i < 55; i++) {
-            let totalAway = 0;
+            let totalLoss = 0;
             for (let j = 0; j < 5; j++) {
                 const date = scan[i + j];
                 if (date.day() === 0 || date.day() === 6) continue;
-                const away = leaveRecords.filter(l => {
+                const dailyLoss = leaveRecords.reduce((acc, l) => {
                     const s = dayjs(l.startDate);
                     const e = dayjs(l.endDate);
-                    return date.isSameOrAfter(s, 'day') && date.isSameOrBefore(e, 'day');
-                }).length;
-                totalAway += away;
+                    if (date.isSameOrAfter(s, 'day') && date.isSameOrBefore(e, 'day')) {
+                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                        return acc + getDeductionValue(lType);
+                    }
+                    return acc;
+                }, 0);
+                totalLoss += dailyLoss;
             }
-            if (totalAway < minAway) {
-                minAway = totalAway;
+            if (totalLoss < minAway) {
+                minAway = totalLoss;
                 bestStart = scan[i];
             }
         }
@@ -49,22 +53,28 @@ const SmartActionsPanel = () => {
         const dur = end.diff(start, 'day') + 1;
 
         // Count others away during this period
-        let maxOverlap = 0;
+        let maxImpact = 0;
         let current = start;
         while (current.isSameOrBefore(end, 'day')) {
-            const away = leaveRecords.filter(l => {
+            const othersAway = leaveRecords.reduce((acc, l) => {
                 if (String(l.employeeId) === String(simEmp)) return false;
                 const s = dayjs(l.startDate);
                 const e = dayjs(l.endDate);
-                return current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day');
-            }).length;
-            maxOverlap = Math.max(maxOverlap, away);
+                if (current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day')) {
+                    const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                    return acc + getDeductionValue(lType);
+                }
+                return acc;
+            }, 0);
+
+            // For simplicity, we assume the simulated leave is 1 day since we don't have a type selector in the sim dialog yet
+            // but we can at least make the "others" count accurate.
+            maxImpact = Math.max(maxImpact, othersAway + 1);
             current = current.add(1, 'day');
         }
 
         const totalCapacity = employees.length;
-        const newCapacity = totalCapacity - maxOverlap - 1; // -1 for the simulated employee
-        const util = Math.round(((maxOverlap + 1) / totalCapacity) * 100);
+        const util = Math.round((maxImpact / totalCapacity) * 100);
 
         return {
             util,

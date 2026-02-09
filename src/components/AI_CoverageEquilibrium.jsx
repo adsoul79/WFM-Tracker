@@ -4,16 +4,21 @@ import { Balance, DoneAll, InfoOutlined } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 
 const AI_CoverageEquilibrium = () => {
-    const { employees, leaveRecords } = useAppContext();
+    const { employees, leaveRecords, leaveTypes, getDeductionValue } = useAppContext();
 
     const equilibrium = useMemo(() => {
         const total = employees.length || 1;
-        const away = (Array.isArray(leaveRecords) ? leaveRecords : []).filter(l => {
-            const today = new Date().toISOString().split('T')[0];
-            return l.startDate <= today && l.endDate >= today;
-        }).length;
+        const today = new Date().toISOString().split('T')[0];
 
-        const availability = Math.round(((total - away) / total) * 100);
+        const awayMagnitude = (Array.isArray(leaveRecords) ? leaveRecords : []).reduce((acc, l) => {
+            if (l.startDate <= today && l.endDate >= today) {
+                const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                return acc + getDeductionValue(type);
+            }
+            return acc;
+        }, 0);
+
+        const availability = Math.round(((total - awayMagnitude) / total) * 100);
         return {
             value: availability,
             status: availability >= 85 ? 'Optimal' : availability >= 70 ? 'Stable' : 'Unbalanced',

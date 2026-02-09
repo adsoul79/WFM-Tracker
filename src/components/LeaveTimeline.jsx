@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const LeaveTimeline = ({ employees, leaveRecords }) => {
-    const { leaveTypes, isHoliday } = useAppContext();
+    const { leaveTypes, isHoliday, getDeductionValue } = useAppContext();
     const [viewMode, setViewMode] = useState('month');
 
     const coverageStats = useMemo(() => {
@@ -12,22 +12,27 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
         const today = dayjs();
         const monthEnd = today.add(30, 'day');
 
-        let totalDaysAway = 0;
+        let totalCapacityLost = 0;
         let dayCount = 0;
 
         let current = today;
         while (current.isBefore(monthEnd)) {
-            const away = leaveRecords.filter(l => {
+            const dailyLoss = leaveRecords.reduce((acc, l) => {
                 const s = dayjs(l.startDate);
                 const e = dayjs(l.endDate);
-                return current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day');
-            }).length;
-            totalDaysAway += away;
+                if (current.isSameOrAfter(s, 'day') && current.isSameOrBefore(e, 'day')) {
+                    const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                    return acc + getDeductionValue(lType);
+                }
+                return acc;
+            }, 0);
+
+            totalCapacityLost += dailyLoss;
             dayCount++;
             current = current.add(1, 'day');
         }
 
-        const avgAwayPercent = (totalDaysAway / (total * dayCount)) * 100;
+        const avgAwayPercent = (totalCapacityLost / (total * dayCount)) * 100;
         return {
             avgAway: Math.round(avgAwayPercent),
             status: avgAwayPercent > 30 ? 'Risk' : avgAwayPercent > 15 ? 'Watch' : 'Safe',
@@ -203,12 +208,16 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                             right: 0,
                                             height: 3,
                                             bgcolor: (() => {
-                                                const away = leaveRecords.filter(l => {
+                                                const dailyLoss = leaveRecords.reduce((acc, l) => {
                                                     const s = dayjs(l.startDate);
                                                     const e = dayjs(l.endDate);
-                                                    return day.isSameOrAfter(s, 'day') && day.isSameOrBefore(e, 'day');
-                                                }).length;
-                                                const pct = (away / (employees.length || 1)) * 100;
+                                                    if (day.isSameOrAfter(s, 'day') && day.isSameOrBefore(e, 'day')) {
+                                                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                                                        return acc + getDeductionValue(lType);
+                                                    }
+                                                    return acc;
+                                                }, 0);
+                                                const pct = (dailyLoss / (employees.length || 1)) * 100;
                                                 return pct > 30 ? '#DC2626' : pct > 15 ? '#F59E0B' : '#16A34A';
                                             })()
                                         }} />
