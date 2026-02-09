@@ -76,6 +76,7 @@ class PDFReportGenerator {
             }
             current = current.add(1, 'day');
         }
+        return count;
     }
 
     // Helper: Standardized deduction value retrieval

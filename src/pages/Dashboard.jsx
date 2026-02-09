@@ -8,12 +8,11 @@ import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
 import AI_WorkforceVelocity from '../components/AI_WorkforceVelocity';
 import AI_CoverageEquilibrium from '../components/AI_CoverageEquilibrium';
 import AI_RetentionSignal from '../components/AI_RetentionSignal';
-import AI_EfficiencyFrontier from '../components/AI_EfficiencyFrontier';
 import AI_AnomalyNeuralLink from '../components/AI_AnomalyNeuralLink';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
-import SmartActionsPanel from '../components/SmartActionsPanel';
+import DecisionIntelligenceTool from '../components/DecisionIntelligenceTool';
 // Analytics removed
 
 const Dashboard = () => {
@@ -265,9 +264,6 @@ const Dashboard = () => {
                             <AI_RetentionSignal />
                         </Box>
                         <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
-                            <AI_EfficiencyFrontier />
-                        </Box>
-                        <Box sx={{ flex: '1 1 210px', minWidth: 0 }}>
                             <AI_AnomalyNeuralLink />
                         </Box>
                     </Box>
@@ -314,26 +310,7 @@ const Dashboard = () => {
 
                 <Grid item xs={12} md={4}>
                     <Box sx={{ position: 'sticky', top: 24 }}>
-                        <SmartActionsPanel />
-
-                        {/* Legend / Info Card */}
-                        <Paper sx={{ p: 2, mt: 3, borderRadius: '12px', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5 }}>Coverage Legend</Typography>
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#16A34A' }} />
-                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Safe (Absence {'<'} 15%)</Typography>
-                                </Box>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#F59E0B' }} />
-                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Watch (Absence 15-30%)</Typography>
-                                </Box>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: '#DC2626' }} />
-                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Risk (Absence {'>'} 30%)</Typography>
-                                </Box>
-                            </Box>
-                        </Paper>
+                        <DecisionIntelligenceTool />
                     </Box>
                 </Grid>
             </Grid>
