@@ -618,7 +618,20 @@ const Reports = () => {
     };
 
     const handleGeneratePDFReport = () => {
-        // ... (existing logic)
+        try {
+            const data = {
+                employees,
+                leaveRecords,
+                leaveTypes,
+                publicHolidays,
+                reportPeriod: dayjs().format('MMMM YYYY')
+            };
+            const generator = new PDFReportGenerator(data);
+            generator.generate();
+        } catch (error) {
+            console.error('Failed to generate PDF report:', error);
+            alert('Failed to generate PDF report. Please check the console for details.');
+        }
     };
 
     const handleExportExcel = () => {

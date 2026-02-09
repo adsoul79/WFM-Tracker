@@ -147,7 +147,16 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                 <Box sx={{ minWidth: Math.max(800, getDaysRange.length * 30) }}>
                     {/* Month Header Row */}
                     <Box sx={{ display: 'flex' }}>
-                        <Box sx={{ flex: '0 0 180px', borderBottom: '2px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB', boxSizing: 'border-box' }} />
+                        <Box sx={{
+                            position: 'sticky',
+                            left: 0,
+                            zIndex: 20,
+                            flex: '0 0 180px',
+                            borderBottom: '2px solid #E5E7EB',
+                            borderRight: '1px solid #E5E7EB',
+                            bgcolor: '#F9FAFB',
+                            boxSizing: 'border-box'
+                        }} />
                         <Box sx={{ flex: 1, display: 'flex', borderBottom: '2px solid #E5E7EB' }}>
                             {monthGroups.map((group, idx) => (
                                 <Box
@@ -178,7 +187,17 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
                     {/* Day Header Row */}
                     <Box sx={{ display: 'flex' }}>
-                        <Box sx={{ flex: '0 0 180px', p: 1.5, borderBottom: '1px solid #E5E7EB', borderRight: '1px solid #E5E7EB', bgcolor: '#F9FAFB', boxSizing: 'border-box' }}>
+                        <Box sx={{
+                            position: 'sticky',
+                            left: 0,
+                            zIndex: 20,
+                            flex: '0 0 180px',
+                            p: 1.5,
+                            borderBottom: '1px solid #E5E7EB',
+                            borderRight: '1px solid #E5E7EB',
+                            bgcolor: '#F9FAFB',
+                            boxSizing: 'border-box'
+                        }}>
                             <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Employee</Typography>
                         </Box>
                         <Box sx={{ flex: 1, display: 'flex', borderBottom: '1px solid #E5E7EB' }}>
@@ -256,7 +275,18 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
 
                             return (
                                 <Box sx={{ display: 'flex' }} key={emp.id}>
-                                    <Box sx={{ flex: '0 0 180px', p: 1.5, borderBottom: '1px solid #F3F4F6', borderRight: '1px solid #E5E7EB', bgcolor: '#FAFAFA', boxSizing: 'border-box', overflow: 'hidden' }}>
+                                    <Box sx={{
+                                        position: 'sticky',
+                                        left: 0,
+                                        zIndex: 10,
+                                        flex: '0 0 180px',
+                                        p: 1.5,
+                                        borderBottom: '1px solid #F3F4F6',
+                                        borderRight: '1px solid #E5E7EB',
+                                        bgcolor: '#FAFAFA',
+                                        boxSizing: 'border-box',
+                                        overflow: 'hidden'
+                                    }}>
                                         <Typography variant="body2" sx={{ fontWeight: 500, fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                             {emp.name}
                                         </Typography>
