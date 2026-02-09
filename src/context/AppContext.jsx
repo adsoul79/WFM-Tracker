@@ -401,7 +401,10 @@ export const AppProvider = ({ children }) => {
         }
 
         // Normal retrieval for other types
-        const val = Number(leaveType.deductionValue);
+        // Special case for SICK or OFFICIAL: if it's 0 (legacy or mistake), we show 1 day in history/reports
+        const codeStr = String(leaveType.code || '').toUpperCase();
+        if ((codeStr === 'SICK' || codeStr === 'OFFICIAL') && (isNaN(val) || val === 0)) return 1;
+
         // If isDeductible is false, we technically shouldn't call this, 
         // but if we do, return 0 or the value if it's explicitly set for some reason.
         return (isNaN(val) || val < 0) ? 1 : val;

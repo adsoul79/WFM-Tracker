@@ -91,9 +91,9 @@ class PDFReportGenerator {
         }
 
         const val = Number(leaveType.deductionValue);
-        // Special case for SICK: if it's 0 (legacy or mistake), we show 1 day in history/reports
+        // Special case for SICK or OFFICIAL: if it's 0 (legacy or mistake), we show 1 day in history/reports
         const codeStr = String(leaveType.code || '').toUpperCase();
-        if (codeStr === 'SICK' && (isNaN(val) || val === 0)) return 1;
+        if ((codeStr === 'SICK' || codeStr === 'OFFICIAL') && (isNaN(val) || val === 0)) return 1;
 
         return (isNaN(val) || val < 0) ? 1 : val;
     }
