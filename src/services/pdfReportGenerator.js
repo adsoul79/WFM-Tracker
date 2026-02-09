@@ -633,14 +633,7 @@ class PDFReportGenerator {
 
         // ... (Removed table generation code) ...
 
-        // 3. Managerial Insights Context
-        this.doc.setFillColor(...this.colors.cardBg);
-        this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'F');
-        this.setFont(9, 'italic');
-        this.doc.setTextColor(...this.colors.textSecondary);
-        const auditStatement = `Audit Verification: This report confirms that ${slaCompliance}% of requests were processed within the mandated 48-hour SLA. Managed intervention is recommended for ${lateSubs.length} policy exceptions detected in the current cycle.`;
-        const wrappedAudit = this.doc.splitTextToSize(auditStatement, this.contentWidth - 10);
-        this.doc.text(wrappedAudit, this.margin + 5, this.currentY + 8);
+
     }
 
     // TEAM COVERAGE & POLICY - REBUILT WITH HEATMAP

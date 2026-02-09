@@ -821,7 +821,7 @@ const Reports = () => {
                     avg,
                     { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
                     { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
-                    { f: `IF(H${rowNum}="Intervention","Immediate Welfare Check","Standard Support")` }
+                    { f: 'IF(H' + rowNum + '="Intervention","Immediate Welfare Check","Standard Support")' }
                 ]], { origin: `B${rowNum}` });
             });
 
