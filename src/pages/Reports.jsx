@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Box, Typography, Paper, Grid, Card, CardContent, Select, MenuItem, FormControl, InputLabel, Chip, Button, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
+import { Box, Typography, Paper, Grid, Card, CardContent, Select, MenuItem, FormControl, InputLabel, Chip, Button, Divider, List, ListItem, ListItemText, ListItemIcon, TextField } from '@mui/material';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, LineChart, Line, Area, AreaChart, ComposedChart, Legend
@@ -14,8 +14,49 @@ import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
 
 const Reports = () => {
-    const { employees, leaveRecords, leaveTypes, publicHolidays, calculateUsedDays, getDeductionValue } = useAppContext();
+    const { employees, leaveRecords: allLeaveRecords, leaveTypes, publicHolidays, calculateUsedDays, getDeductionValue } = useAppContext();
     const [activeReport, setActiveReport] = useState('executive-workforce');
+    const [dateRange, setDateRange] = useState({
+        period: 'thisMonth',
+        start: dayjs().startOf('month').format('YYYY-MM-DD'),
+        end: dayjs().endOf('month').format('YYYY-MM-DD')
+    });
+
+    const handlePeriodChange = (e) => {
+        const val = e.target.value;
+        let start = '', end = '';
+        const today = dayjs();
+
+        if (val === 'thisMonth') {
+            start = today.startOf('month').format('YYYY-MM-DD');
+            end = today.endOf('month').format('YYYY-MM-DD');
+        } else if (val === 'lastMonth') {
+            start = today.subtract(1, 'month').startOf('month').format('YYYY-MM-DD');
+            end = today.subtract(1, 'month').endOf('month').format('YYYY-MM-DD');
+        } else if (val === 'ytd') {
+            start = today.startOf('year').format('YYYY-MM-DD');
+            end = today.endOf('year').format('YYYY-MM-DD');
+        } else {
+            // custom - keep existing or default to current
+            start = dateRange.start;
+            end = dateRange.end;
+        }
+        setDateRange({ period: val, start, end });
+    };
+
+    const leaveRecords = useMemo(() => {
+        return allLeaveRecords.filter(l => {
+            const start = dayjs(l.startDate);
+            const end = dayjs(l.endDate);
+            const filterStart = dayjs(dateRange.start);
+            const filterEnd = dayjs(dateRange.end);
+
+            // Check for overlap
+            return (start.isSame(filterEnd) || start.isBefore(filterEnd)) &&
+                (end.isSame(filterStart) || end.isAfter(filterStart));
+        });
+    }, [allLeaveRecords, dateRange]);
+
 
     // --- SHARED DATA LOGIC ---
     const now = dayjs();
@@ -596,6 +637,41 @@ const Reports = () => {
                 <Box sx={{ p: 2, bgcolor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                     <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary' }}>Report Sections</Typography>
                 </Box>
+
+                {/* Date Filter Controls */}
+                <Box sx={{ p: 2, borderBottom: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <FormControl fullWidth size="small">
+                        <InputLabel>Period</InputLabel>
+                        <Select value={dateRange.period} label="Period" onChange={handlePeriodChange}>
+                            <MenuItem value="thisMonth">This Month</MenuItem>
+                            <MenuItem value="lastMonth">Last Month</MenuItem>
+                            <MenuItem value="ytd">Year to Date</MenuItem>
+                            <MenuItem value="custom">Custom Range</MenuItem>
+                        </Select>
+                    </FormControl>
+
+                    {dateRange.period === 'custom' && (
+                        <>
+                            <TextField
+                                label="From"
+                                type="date"
+                                size="small"
+                                value={dateRange.start}
+                                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+                                InputLabelProps={{ shrink: true }}
+                            />
+                            <TextField
+                                label="To"
+                                type="date"
+                                size="small"
+                                value={dateRange.end}
+                                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+                                InputLabelProps={{ shrink: true }}
+                            />
+                        </>
+                    )}
+                </Box>
+
                 <List sx={{ p: 0 }}>
                     {reportTabs.map(tab => (
                         <ListItem
@@ -621,10 +697,12 @@ const Reports = () => {
         try {
             const data = {
                 employees,
-                leaveRecords,
+                leaveRecords, // Use filtered records (already aliased in component scope)
                 leaveTypes,
                 publicHolidays,
-                reportPeriod: dayjs().format('MMMM YYYY')
+                reportPeriod: dateRange.period === 'custom'
+                    ? `${dateRange.start} to ${dateRange.end}`
+                    : dayjs(dateRange.start).format('MMMM YYYY')
             };
             const generator = new PDFReportGenerator(data);
             generator.generate();
@@ -639,6 +717,7 @@ const Reports = () => {
         const workbook = XLSX.utils.book_new();
 
         // --- SHEET 1: LeaveData (Raw Historical Fidelity) ---
+        // use 'leaveRecords' which is now filtered
         const leaveDataRows = leaveRecords.map(l => {
             const emp = employees.find(e => String(e.id) === String(l.employeeId));
             return {
@@ -707,6 +786,8 @@ const Reports = () => {
 
         employees.forEach((emp, index) => {
             const rowNum = 26 + index;
+            // Use filtered filteredLeaveRecords for consistency with other reports, or raw leaveRecords?
+            // "Cockpit" usually implies current status, but filtered is better if user selected a period.
             const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
             const totalDays = empLeaves.reduce((sum, l) => {
                 const multiplier = getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type));
@@ -733,7 +814,10 @@ const Reports = () => {
         XLSX.utils.book_append_sheet(workbook, wsData, "LeaveData");
 
         // Styling hints (Column widths)
+        if (wsDash['!cols'] === undefined) wsDash['!cols'] = [];
         wsDash['!cols'] = [{ wch: 2 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 30 }];
+
+        if (wsData['!cols'] === undefined) wsData['!cols'] = [];
         wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 12 }];
 
         XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_v4_${today.format('YYYY_MM_DD')}.xlsx`);

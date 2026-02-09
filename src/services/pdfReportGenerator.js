@@ -625,49 +625,13 @@ class PDFReportGenerator {
 
         this.currentY += 50;
 
-        // 2. Late Submission Audit Table
-        this.setFont(12, 'bold');
-        this.doc.setTextColor(...this.colors.primary);
-        this.doc.text('Late Submission Inventory (Under 7-Day Notice)', this.margin, this.currentY);
-        this.currentY += 8;
+        // 2. Late Submission Audit Table - REMOVED per user request
+        // this.setFont(12, 'bold');
+        // this.doc.setTextColor(...this.colors.primary);
+        // this.doc.text('Late Submission Inventory (Under 7-Day Notice)', this.margin, this.currentY);
+        // this.currentY += 8;
 
-        const lateSubs = leaveRecords.filter(l => {
-            if (!l.submissionDate) return false;
-            return dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day') < 7;
-        }).sort((a, b) => dayjs(b.startDate).diff(dayjs(a.startDate))).slice(0, 10);
-
-        const headers = ['Employee', 'Notice Period', 'Start Date', 'Severity'];
-        const colWidths = [60, 40, 40, 30];
-
-        this.setFont(9, 'bold');
-        this.doc.setDrawColor(...this.colors.border);
-        let curX = this.margin;
-        headers.forEach((h, i) => {
-            this.doc.text(h, curX, this.currentY);
-            curX += colWidths[i];
-        });
-        this.currentY += 3;
-        this.doc.line(this.margin, this.currentY, this.pageWidth - this.margin, this.currentY);
-        this.currentY += 7;
-
-        this.setFont(8, 'normal');
-        lateSubs.forEach(l => {
-            const emp = employees.find(e => String(e.id) === String(l.employeeId));
-            const noticeDays = dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day');
-
-            curX = this.margin;
-            this.doc.text(emp?.name || 'Unknown', curX, this.currentY); curX += colWidths[0];
-            this.doc.text(`${noticeDays} Days`, curX, this.currentY); curX += colWidths[1];
-            this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), curX, this.currentY); curX += colWidths[2];
-
-            this.doc.setTextColor(...(noticeDays < 2 ? this.colors.danger : this.colors.warning));
-            this.doc.text(noticeDays < 2 ? 'CRITICAL' : 'REDUCED', curX, this.currentY);
-            this.doc.setTextColor(...this.colors.text);
-
-            this.currentY += 6;
-        });
-
-        this.currentY += 15;
+        // ... (Removed table generation code) ...
 
         // 3. Managerial Insights Context
         this.doc.setFillColor(...this.colors.cardBg);
