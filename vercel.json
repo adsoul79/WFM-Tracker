@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/storage.js": {
+      "runtime": "nodejs18.x"
+    }
+  },
+  "env": {
+    "KV_NAMESPACE": "tawasol_leave_tracker"
+  }
+}
