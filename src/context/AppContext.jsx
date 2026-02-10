@@ -330,7 +330,69 @@ export const AppProvider = ({ children }) => {
             }
         }
 
-        // 5. Canonicalize Types
+        // 5. Ensure Maitha Al Thehli exists and her leave is correctly recorded
+        let maitha = localEmployees.find(e => e.name.toLowerCase().includes('maitha'));
+        
+        // Create Maitha if she doesn't exist
+        if (!maitha) {
+            console.log('[Data Repair] Creating Maitha Al Thehli');
+            maitha = {
+                id: String(Date.now() + 4),
+                name: 'Maitha Al Thehli',
+                role: 'Employee',
+                entitlement: 33,
+                used: 0,
+                type: 'Full-Time',
+                workPattern: '5-day',
+                joinDate: '2026-01-15',
+                status: 'Active'
+            };
+            localEmployees.push(maitha);
+            dataChanged = true;
+        }
+
+        // Ensure Maitha's leave records are correctly recorded and have proper status
+        if (maitha) {
+            const maithaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(maitha.id));
+            
+            // Check for Feb 6 leave
+            const feb6Leave = maithaLeaves.find(l => l.startDate === '2026-02-06' && l.endDate === '2026-02-06');
+            if (!feb6Leave) {
+                console.log('[Data Repair] Creating missing leave record for Maitha (Feb 6)');
+                localLeaveRecords = [...localLeaveRecords, {
+                    id: String(Date.now() + 5),
+                    employeeId: String(maitha.id),
+                    type: 'Annual',
+                    startDate: '2026-02-06',
+                    endDate: '2026-02-06',
+                    status: 'Approved'
+                }];
+                dataChanged = true;
+            } else if (feb6Leave.status !== 'Approved') {
+                console.log('[Data Repair] Updating Maitha Feb 6 leave status to Approved');
+                localLeaveRecords = localLeaveRecords.map(l => 
+                    l.id === feb6Leave.id ? { ...l, status: 'Approved' } : l
+                );
+                dataChanged = true;
+            }
+            
+            // Check for Mar 30 leave
+            const mar30Leave = maithaLeaves.find(l => l.startDate === '2026-03-30' && l.endDate === '2026-03-30');
+            if (!mar30Leave) {
+                console.log('[Data Repair] Creating missing leave record for Maitha (Mar 30)');
+                localLeaveRecords = [...localLeaveRecords, {
+                    id: String(Date.now() + 6),
+                    employeeId: String(maitha.id),
+                    type: 'Annual',
+                    startDate: '2026-03-30',
+                    endDate: '2026-03-30',
+                    status: 'Planned'
+                }];
+                dataChanged = true;
+            }
+        }
+
+        // 6. Canonicalize Types
         const canonicalTypes = {
             'annual': 'ANNUAL', 'sick': 'SICK', 'half day': 'HALF', 'half': 'HALF',
             'hd': 'HALF', 'holiday': 'HOLIDAY', 'public holiday': 'HOLIDAY',
@@ -355,7 +417,7 @@ export const AppProvider = ({ children }) => {
             return lt;
         });
 
-        // 6. Rashed Al Hammadi Fix
+        // 7. Rashed Al Hammadi Fix
         const rashed = localEmployees.find(e => e.name.toLowerCase().includes('rashed'));
         if (rashed) {
             localLeaveRecords = localLeaveRecords.map(l => {
@@ -368,7 +430,7 @@ export const AppProvider = ({ children }) => {
             });
         }
 
-        // 7. Audit Trail Timestamps
+        // 8. Audit Trail Timestamps
         localLeaveRecords = localLeaveRecords.map(l => {
             const needsSubmission = !l.submissionDate;
             const needsApproval = l.status === 'Approved' && !l.approvedAt;
@@ -382,7 +444,7 @@ export const AppProvider = ({ children }) => {
             return l;
         });
 
-        // 8. Fatima Al Shehhi Fix (4022-day anomaly)
+        // 9. Fatima Al Shehhi Fix (4022-day anomaly)
         const fatima = localEmployees.find(e => e.name.toLowerCase().includes('fatima') && e.name.toLowerCase().includes('shehhi'));
         if (fatima) {
             const legacyDate = dayjs('2026-01-01');
