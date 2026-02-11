@@ -43,13 +43,18 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                     const multiplier = lType ? getDeductionValue(lType) : 1;
                                     const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                                     const actualDays = Number((rawDays * multiplier).toFixed(2));
+                                    const isPersonalPermission = String(leave.type).toUpperCase() === 'PERSONAL';
 
                                     return (
                                         <TableRow key={leave.id}>
                                             <TableCell sx={{ fontWeight: 400 }}>{String(leave.type).toUpperCase()}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
-                                            <TableCell>{dayjs(leave.endDate).format('DD/MM/YYYY')}</TableCell>
-                                            <TableCell align="center" sx={{ fontWeight: 600 }}>{actualDays}</TableCell>
+                                            <TableCell>
+                                                {isPersonalPermission ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY')}
+                                            </TableCell>
+                                            <TableCell align="center" sx={{ fontWeight: 600 }}>
+                                                {isPersonalPermission ? `${leave.duration || 0}h` : actualDays}
+                                            </TableCell>
                                             <TableCell align="center">
                                                 <Chip
                                                     label={String(leave.status).toUpperCase()}
