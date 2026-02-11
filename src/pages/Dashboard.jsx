@@ -399,21 +399,34 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
-
                     {(newLeave.type === 'PERSONAL' || newLeave.type === 'Personal Permission') ? (
-                        <TextField
-                            fullWidth
-                            label="Duration (Hours)"
-                            margin="normal"
-                            type="number"
-                            inputProps={{ min: 0.5, max: 3, step: 0.5 }}
-                            value={newLeave.duration || ''}
-                            onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
-                            helperText="Max 3 hours per day. Monthly limit: 6 hours."
-                        />
+                        <>
+                            <TextField
+                                fullWidth
+                                label="Date"
+                                margin="normal"
+                                type="date"
+                                InputLabelProps={{ shrink: true }}
+                                value={newLeave.startDate}
+                                onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
+                                sx={{ mb: 2 }}
+                            />
+                            <TextField
+                                fullWidth
+                                label="Duration (Hours)"
+                                margin="normal"
+                                type="number"
+                                inputProps={{ min: 0.5, max: 3, step: 0.5 }}
+                                value={newLeave.duration || ''}
+                                onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
+                                helperText="Max 3 hours per day. Monthly limit: 6 hours."
+                            />
+                        </>
                     ) : (
-                        <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
+                        <>
+                            <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
+                            <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
+                        </>
                     )}
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
