@@ -130,7 +130,8 @@ const Dashboard = () => {
         }
 
         // Personal Permission Validation
-        if (newLeave.type === 'PERSONAL') {
+        const isPersonalPermission = newLeave.type === 'PERSONAL' || newLeave.type === 'Personal Permission';
+        if (isPersonalPermission) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
                 alert('Please enter a valid duration in hours.');
@@ -145,7 +146,7 @@ const Dashboard = () => {
             const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
             const existingPersonalLeaves = leaveRecords.filter(l =>
                 String(l.employeeId) === String(selectedEmp.id) &&
-                l.type === 'PERSONAL' &&
+                (l.type === 'PERSONAL' || l.type === 'Personal Permission') &&
                 dayjs(l.startDate).format('YYYY-MM') === currentMonth
             );
             const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
@@ -165,7 +166,7 @@ const Dashboard = () => {
             }
         }
 
-        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate, newLeave.type === 'PERSONAL' ? newLeave.duration : null);
+        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate, isPersonalPermission ? newLeave.duration : null);
 
         // Send Teams notification (async, non-blocking)
         try {
@@ -400,7 +401,7 @@ const Dashboard = () => {
                     </TextField>
                     <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
 
-                    {newLeave.type === 'PERSONAL' ? (
+                    {(newLeave.type === 'PERSONAL' || newLeave.type === 'Personal Permission') ? (
                         <TextField
                             fullWidth
                             label="Duration (Hours)"
@@ -417,7 +418,7 @@ const Dashboard = () => {
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
-                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || !newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
+                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!(newLeave.type === 'PERSONAL' || newLeave.type === 'Personal Permission') && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
                 </DialogActions>
             </Dialog>
 

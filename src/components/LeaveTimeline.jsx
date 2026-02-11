@@ -310,7 +310,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             <Typography variant="caption" sx={{ display: 'block' }}>
                                                                 {leaveType?.name || leaveInfo.type}
                                                             </Typography>
-                                                            {leaveInfo.type === 'PERSONAL' ? (
+                                                            {(leaveInfo.type === 'PERSONAL' || leaveInfo.type === 'Personal Permission') ? (
                                                                 <Typography variant="caption" sx={{ display: 'block' }}>
                                                                     {dayjs(leaveInfo.startDate).format('DD MMM')} - {leaveInfo.duration || 0} hours
                                                                 </Typography>

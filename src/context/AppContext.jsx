@@ -115,7 +115,17 @@ export const AppProvider = ({ children }) => {
             setEmployees(parseSafely(emp, defaultEmployees));
             setLeaveRecords(parseSafely(records, []));
             // Migration handling for local storage
-            const loadedTypes = parseSafely(types, defaultLeaveTypes);
+            let loadedTypes = parseSafely(types, defaultLeaveTypes);
+
+            // Ensure Personal Permission exists and has correct code
+            if (!loadedTypes.some(t => t.code === 'PERSONAL' || t.name === 'Personal Permission')) {
+                loadedTypes = [...loadedTypes, defaultLeaveTypes.find(t => t.code === 'PERSONAL')];
+            } else {
+                loadedTypes = loadedTypes.map(t =>
+                    t.name === 'Personal Permission' ? { ...t, code: 'PERSONAL' } : t
+                );
+            }
+
             const migratedTypes = loadedTypes.map(t => ({
                 ...t,
                 deductionValue: (t.code === 'SICK' && (t.deductionValue === 0 || t.deductionValue === undefined)) ? 1 : (t.deductionValue !== undefined ? t.deductionValue : (t.code === 'HALF' ? 0.45 : 1))
