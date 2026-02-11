@@ -5,7 +5,10 @@
   "framework": "vite",
   "functions": {
     "api/storage.js": {
-      "runtime": "@vercel/node"
+      "runtime": "@vercel/node@3.0.0"
+    },
+    "api/notify.js": {
+      "runtime": "@vercel/node@3.0.0"
     }
   },
   "env": {
