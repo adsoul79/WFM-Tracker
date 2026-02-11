@@ -3,14 +3,6 @@
   "outputDirectory": "dist",
   "installCommand": "npm install",
   "framework": "vite",
-  "functions": {
-    "api/storage.js": {
-      "runtime": "@vercel/node@3.0.0"
-    },
-    "api/notify.js": {
-      "runtime": "@vercel/node@3.0.0"
-    }
-  },
   "env": {
     "KV_NAMESPACE": "tawasol_leave_tracker"
   }
