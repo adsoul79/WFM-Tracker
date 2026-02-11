@@ -129,14 +129,43 @@ const Dashboard = () => {
             return;
         }
 
-        // Validation: Ensure at least one working day if Full-Time
-        const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type);
-        if (selectedEmp.type !== 'Outsource' && workingDays === 0) {
-            alert('The selected date range contains no working days (e.g., falls entirely on a weekend or public holiday). Please adjust the dates.');
-            return;
+        // Personal Permission Validation
+        if (newLeave.type === 'PERSONAL') {
+            const duration = parseFloat(newLeave.duration);
+            if (isNaN(duration) || duration <= 0) {
+                alert('Please enter a valid duration in hours.');
+                return;
+            }
+            if (duration > 3) {
+                alert('Personal Permission cannot exceed 3 hours per day.');
+                return;
+            }
+
+            // Monthly Limit Check (Max 6 hours)
+            const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
+            const existingPersonalLeaves = leaveRecords.filter(l =>
+                String(l.employeeId) === String(selectedEmp.id) &&
+                l.type === 'PERSONAL' &&
+                dayjs(l.startDate).format('YYYY-MM') === currentMonth
+            );
+            const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
+
+            if (usedHours + duration > 6) {
+                alert(`Monthly limit exceeded. You have used ${usedHours} hours this month. Adding ${duration} hours would exceed the 6-hour limit.`);
+                return;
+            }
+            // Personal Permission is always single day
+            newLeave.endDate = newLeave.startDate;
+        } else {
+            // Standard Leave Validation: Ensure at least one working day if Full-Time
+            const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type);
+            if (selectedEmp.type !== 'Outsource' && workingDays === 0) {
+                alert('The selected date range contains no working days (e.g., falls entirely on a weekend or public holiday). Please adjust the dates.');
+                return;
+            }
         }
 
-        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate);
+        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate, newLeave.type === 'PERSONAL' ? newLeave.duration : null);
 
         // Send Teams notification (async, non-blocking)
         try {
@@ -147,7 +176,8 @@ const Dashboard = () => {
                     employeeName: selectedEmp.name,
                     leaveType: newLeave.type,
                     startDate: newLeave.startDate,
-                    endDate: newLeave.endDate
+                    endDate: newLeave.endDate,
+                    duration: newLeave.type === 'PERSONAL' ? `${newLeave.duration} hours` : null
                 })
             });
 
@@ -162,7 +192,7 @@ const Dashboard = () => {
             // Don't block UI on notification failure
         }
 
-        setNewLeave({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') });
+        setNewLeave({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
         setOpenAddLeave(false);
     };
 
@@ -369,7 +399,21 @@ const Dashboard = () => {
                         ))}
                     </TextField>
                     <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
-                    <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
+
+                    {newLeave.type === 'PERSONAL' ? (
+                        <TextField
+                            fullWidth
+                            label="Duration (Hours)"
+                            margin="normal"
+                            type="number"
+                            inputProps={{ min: 0.5, max: 3, step: 0.5 }}
+                            value={newLeave.duration || ''}
+                            onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
+                            helperText="Max 3 hours per day. Monthly limit: 6 hours."
+                        />
+                    ) : (
+                        <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
+                    )}
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>

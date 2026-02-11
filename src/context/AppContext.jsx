@@ -85,7 +85,8 @@ export const AppProvider = ({ children }) => {
         { id: '1', name: 'Annual', code: 'ANNUAL', entitlement: 30, color: '#4F46E5', isDeductible: true, deductionValue: 1 },
         { id: '2', name: 'Sick', code: 'SICK', entitlement: 15, color: '#EF4444', isDeductible: false, deductionValue: 1 },
         { id: '3', name: 'Half Day', code: 'HALF', entitlement: 0, color: '#10B981', isDeductible: true, deductionValue: 0.45 },
-        { id: '4', name: 'Public Holiday', code: 'HOLIDAY', entitlement: 0, color: '#F59E0B', isDeductible: false, deductionValue: 0 }
+        { id: '4', name: 'Public Holiday', code: 'HOLIDAY', entitlement: 0, color: '#F59E0B', isDeductible: false, deductionValue: 0 },
+        { id: '5', name: 'Personal Permission', code: 'PERSONAL', entitlement: 0, color: '#8B5CF6', isDeductible: false, deductionValue: 0 }
     ];
 
     const defaultHolidays = [
@@ -257,7 +258,7 @@ export const AppProvider = ({ children }) => {
         // 2. Ensure required employees exist
         let amna = localEmployees.find(e => e.name.toLowerCase().includes('amna'));
         let jahfer = localEmployees.find(e => e.name.toLowerCase().includes('jahfer'));
-        
+
         // Create Amna if she doesn't exist
         if (!amna) {
             console.log('[Data Repair] Creating Amna Al Zubaidi');
@@ -275,7 +276,7 @@ export const AppProvider = ({ children }) => {
             localEmployees.push(amna);
             dataChanged = true;
         }
-        
+
         // Create Jahfer if he doesn't exist
         if (!jahfer) {
             console.log('[Data Repair] Creating Jahfer Sadiq');
@@ -332,7 +333,7 @@ export const AppProvider = ({ children }) => {
 
         // 5. Ensure Maitha Al Thehli exists and her leave is correctly recorded
         let maitha = localEmployees.find(e => e.name.toLowerCase().includes('maitha'));
-        
+
         // Create Maitha if she doesn't exist
         if (!maitha) {
             console.log('[Data Repair] Creating Maitha Al Thehli');
@@ -356,7 +357,7 @@ export const AppProvider = ({ children }) => {
             console.log('[Data Repair] Maitha found:', maitha);
             const maithaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(maitha.id));
             console.log('[Data Repair] Maitha existing leaves:', maithaLeaves);
-            
+
             // Check for Feb 6 leave
             const feb6Leave = maithaLeaves.find(l => l.startDate === '2026-02-06' && l.endDate === '2026-02-06');
             console.log('[Data Repair] Feb 6 leave found:', feb6Leave);
@@ -373,12 +374,12 @@ export const AppProvider = ({ children }) => {
                 dataChanged = true;
             } else if (feb6Leave.status !== 'Approved') {
                 console.log('[Data Repair] Updating Maitha Feb 6 leave status to Approved. Current status:', feb6Leave.status);
-                localLeaveRecords = localLeaveRecords.map(l => 
+                localLeaveRecords = localLeaveRecords.map(l =>
                     l.id === feb6Leave.id ? { ...l, status: 'Approved' } : l
                 );
                 dataChanged = true;
             }
-            
+
             // Check for Mar 30 leave
             const mar30Leave = maithaLeaves.find(l => l.startDate === '2026-03-30' && l.endDate === '2026-03-30');
             if (!mar30Leave) {
@@ -702,7 +703,7 @@ export const AppProvider = ({ children }) => {
         setLeaveRecords(leaveRecords.filter(l => String(l.employeeId) !== String(id)));
     };
 
-    const addLeave = (employeeId, type, startDate, endDate) => {
+    const addLeave = (employeeId, type, startDate, endDate, duration = null) => {
         const days = calculateUsedDays(startDate, endDate);
         const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
         const strEmployeeId = String(employeeId);
@@ -721,6 +722,7 @@ export const AppProvider = ({ children }) => {
             type,
             startDate,
             endDate,
+            duration, // Store duration for Personal Permission
             status,
             submissionDate,
             approvedAt
