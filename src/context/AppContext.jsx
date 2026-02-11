@@ -353,10 +353,13 @@ export const AppProvider = ({ children }) => {
 
         // Ensure Maitha's leave records are correctly recorded and have proper status
         if (maitha) {
+            console.log('[Data Repair] Maitha found:', maitha);
             const maithaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(maitha.id));
+            console.log('[Data Repair] Maitha existing leaves:', maithaLeaves);
             
             // Check for Feb 6 leave
             const feb6Leave = maithaLeaves.find(l => l.startDate === '2026-02-06' && l.endDate === '2026-02-06');
+            console.log('[Data Repair] Feb 6 leave found:', feb6Leave);
             if (!feb6Leave) {
                 console.log('[Data Repair] Creating missing leave record for Maitha (Feb 6)');
                 localLeaveRecords = [...localLeaveRecords, {
@@ -369,7 +372,7 @@ export const AppProvider = ({ children }) => {
                 }];
                 dataChanged = true;
             } else if (feb6Leave.status !== 'Approved') {
-                console.log('[Data Repair] Updating Maitha Feb 6 leave status to Approved');
+                console.log('[Data Repair] Updating Maitha Feb 6 leave status to Approved. Current status:', feb6Leave.status);
                 localLeaveRecords = localLeaveRecords.map(l => 
                     l.id === feb6Leave.id ? { ...l, status: 'Approved' } : l
                 );
