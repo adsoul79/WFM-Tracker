@@ -116,7 +116,7 @@ const LandingPage: React.FC = () => {
                         </div>
                         <div>
                             <h4 className="text-white font-semibold mb-2">Platform</h4>
-                            <p className="text-sm">Internal QA & Compliance Platform v1.0</p>
+                            <p className="text-sm">Internal QA & Compliance Platform v2.0</p>
                         </div>
                         <div>
                             <h4 className="text-white font-semibold mb-2">Legal</h4>
