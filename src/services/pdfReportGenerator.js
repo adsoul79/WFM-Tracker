@@ -826,8 +826,8 @@ class PDFReportGenerator {
 
             // History Table
             this.addTitle('Leave Record History');
-            const headers = ['Type', 'Start Date', 'End Date', 'Days', 'Status'];
-            const colWidths = [40, 40, 40, 20, 30];
+            const headers = ['Type', 'Start Date', 'End Date', 'Hours', 'Days', 'Status'];
+            const colWidths = [35, 35, 35, 15, 15, 25];
 
             this.setFont(9, 'bold');
             this.doc.setTextColor(...this.colors.primary);
@@ -861,7 +861,8 @@ class PDFReportGenerator {
                 this.doc.text(String(leave.type).toUpperCase().replace('_', ' '), curX, this.currentY); curX += colWidths[0];
                 this.doc.text(dayjs(leave.startDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[1];
                 this.doc.text(isPersonalHours ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[2];
-                this.doc.text(isPersonalHours ? `${leave.duration || 0}h` : actualDays.toString(), curX, this.currentY); curX += colWidths[3];
+                this.doc.text(isPersonalHours ? `${leave.duration || 0}h` : '-', curX, this.currentY); curX += colWidths[3];
+                this.doc.text(isPersonalHours ? '-' : actualDays.toString(), curX, this.currentY); curX += colWidths[4];
 
                 this.doc.setFillColor(...(status === 'Approved' ? this.colors.success : this.colors.accent));
                 this.doc.circle(curX + 2, this.currentY - 1, 1.5, 'F');
