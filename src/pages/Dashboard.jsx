@@ -146,11 +146,9 @@ const Dashboard = () => {
             const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
             const existingPersonalLeaves = leaveRecords.filter(l =>
                 String(l.employeeId) === String(selectedEmp.id) &&
-            const existingPersonalLeaves = leaveRecords.filter(l =>
-                    String(l.employeeId) === String(selectedEmp.id) &&
-                    ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(l.type) &&
-                    dayjs(l.startDate).format('YYYY-MM') === currentMonth
-                );
+                ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(l.type) &&
+                dayjs(l.startDate).format('YYYY-MM') === currentMonth
+            );
             const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
             if (usedHours + duration > 6) {
