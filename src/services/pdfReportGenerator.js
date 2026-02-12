@@ -854,7 +854,7 @@ class PDFReportGenerator {
                 const multiplier = this.getDeductionValue(leaveType);
                 const rawDays = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                 const actualDays = Number((rawDays * multiplier).toFixed(2));
-                const isPersonalHours = String(leave.type).toUpperCase() === 'PERSONAL_HOURS';
+                const isPersonalHours = leaveType?.isHourly || String(leave.type).toUpperCase() === 'PERSONAL_HOURS';
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);

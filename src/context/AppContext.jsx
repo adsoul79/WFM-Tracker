@@ -118,24 +118,31 @@ export const AppProvider = ({ children }) => {
             const rawRecords = parseSafely(records, []);
             const migratedRecords = rawRecords.map(r => ({
                 ...r,
-                type: (r.type === 'PERSONAL' || r.type === 'Personal Permission') ? 'PERSONAL_HOURS' : r.type
+                type: (r.type === 'PERSONAL' || r.type === 'Personal Permission' || r.type === 'Personal Hours') ? 'PERSONAL_HOURS' : (r.type ? r.type.toUpperCase() : 'ANNUAL')
             }));
             setLeaveRecords(migratedRecords);
+
             // Migration handling for local storage
             let loadedTypes = parseSafely(types, defaultLeaveTypes);
 
-            // Ensure Personal Hours exists and has correct code
-            if (!loadedTypes.some(t => t.code === 'PERSONAL_HOURS' || t.name === 'Personal Hours' || t.name === 'Personal Permission' || t.code === 'PERSONAL')) {
-                loadedTypes = [...loadedTypes.filter(t => t.code !== 'PERSONAL'), defaultLeaveTypes.find(t => t.code === 'PERSONAL_HOURS')];
-            } else {
-                loadedTypes = loadedTypes.map(t =>
-                    (t.name === 'Personal Permission' || t.code === 'PERSONAL' || t.name === 'Personal Hours') ? { ...t, name: 'Personal Hours', code: 'PERSONAL_HOURS' } : t
-                );
+            // Normalize existing types and ensure PERSONAL_HOURS is present
+            let processedTypes = loadedTypes.map(t => {
+                const isPersonal = t.code === 'PERSONAL' || t.name === 'Personal Permission' || t.name === 'Personal Hours' || t.code === 'PERSONAL_HOURS';
+                if (isPersonal) {
+                    return { ...t, name: 'Personal Hours', code: 'PERSONAL_HOURS', isHourly: true };
+                }
+                return { ...t, code: t.code ? t.code.toUpperCase() : (t.name ? t.name.toUpperCase() : 'ANNUAL') };
+            });
+
+            if (!processedTypes.some(t => t.code === 'PERSONAL_HOURS')) {
+                processedTypes.push({ ...defaultLeaveTypes.find(t => t.code === 'PERSONAL_HOURS'), isHourly: true });
             }
 
-            const migratedTypes = loadedTypes.map(t => ({
+            const migratedTypes = processedTypes.map(t => ({
                 ...t,
-                deductionValue: (t.code === 'SICK' && (t.deductionValue === 0 || t.deductionValue === undefined)) ? 1 : (t.deductionValue !== undefined ? t.deductionValue : (t.code === 'HALF' ? 0.45 : 1))
+                deductionValue: (t.code === 'SICK' && (t.deductionValue === 0 || t.deductionValue === undefined)) ? 1 :
+                    (t.deductionValue !== undefined ? t.deductionValue : (t.code === 'HALF' ? 0.45 : 1)),
+                isHourly: t.code === 'PERSONAL_HOURS' || t.isHourly
             }));
             setLeaveTypes(migratedTypes);
             setPublicHolidays(parseSafely(holidays, defaultHolidays));

@@ -130,7 +130,8 @@ const Dashboard = () => {
         }
 
         // Personal Hours Validation
-        const isPersonalHours = ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type);
+        const leaveTypeObj = (leaveTypes || []).find(t => t.code === newLeave.type);
+        const isPersonalHours = leaveTypeObj?.isHourly;
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
@@ -144,11 +145,12 @@ const Dashboard = () => {
 
             // Monthly Limit Check (Max 6 hours)
             const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
-            const existingPersonalLeaves = leaveRecords.filter(l =>
-                String(l.employeeId) === String(selectedEmp.id) &&
-                ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(l.type) &&
-                dayjs(l.startDate).format('YYYY-MM') === currentMonth
-            );
+            const existingPersonalLeaves = leaveRecords.filter(l => {
+                const typeObj = (leaveTypes || []).find(t => t.code === l.type);
+                return String(l.employeeId) === String(selectedEmp.id) &&
+                    (typeObj?.isHourly || ['PERSONAL_HOURS', 'PERSONAL'].includes(l.type)) &&
+                    dayjs(l.startDate).format('YYYY-MM') === currentMonth;
+            });
             const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
             if (usedHours + duration > 6) {
@@ -391,7 +393,10 @@ const Dashboard = () => {
 
             <Dialog
                 open={openAddLeave}
-                onClose={() => setOpenAddLeave(false)}
+                onClose={() => {
+                    setOpenAddLeave(false);
+                    setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+                }}
                 maxWidth="sm"
                 fullWidth
                 PaperProps={{ sx: { borderRadius: '12px' } }}
@@ -403,7 +408,7 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    {['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type) ? (
+                    {((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly ? (
                         <>
                             <TextField
                                 fullWidth
@@ -435,7 +440,7 @@ const Dashboard = () => {
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
-                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
+                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
                 </DialogActions>
             </Dialog>
 
