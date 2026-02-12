@@ -40,11 +40,14 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                             </TableHead>
                             <TableBody>
                                 {employeeLeaves.map((leave) => {
-                                    const lType = leaveTypes.find(t => String(t.code).toUpperCase() === String(leave.type).toUpperCase());
+                                    // Universal Hourly Check
+                                    const normalized = String(leave.type || '').toUpperCase().replace(/\s/g, '_');
+                                    const lType = leaveTypes.find(t => String(t.code).toUpperCase() === normalized);
+                                    const isPersonalHours = normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!lType?.isHourly;
+
                                     const multiplier = lType ? getDeductionValue(lType) : 1;
                                     const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                                     const actualDays = Number((rawDays * multiplier).toFixed(2));
-                                    const isPersonalHours = lType?.isHourly || String(leave.type).toUpperCase() === 'PERSONAL_HOURS';
 
                                     return (
                                         <TableRow key={leave.id}>
