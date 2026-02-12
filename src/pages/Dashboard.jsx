@@ -429,14 +429,6 @@ const Dashboard = () => {
                         if (isHourly) {
                             return (
                                 <>
-                                    <Box sx={{ p: 2, bgcolor: '#F0F9FF', borderRadius: '8px', border: '1px solid #BAE6FD', mb: 2 }}>
-                                        <Typography variant="subtitle2" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800 }}>
-                                            <DataObject sx={{ fontSize: 18 }} /> SELECTION: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD-MMM-YYYY').toUpperCase() : '--'}
-                                        </Typography>
-                                        <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 600 }}>
-                                            Format is strictly Day-Month-Year (e.g. 12-FEB)
-                                        </Typography>
-                                    </Box>
                                     <TextField
                                         fullWidth
                                         label="Date"
@@ -463,14 +455,6 @@ const Dashboard = () => {
 
                         return (
                             <>
-                                <Box sx={{ p: 2, bgcolor: '#F0F9FF', borderRadius: '8px', border: '1px solid #BAE6FD', mb: 2 }}>
-                                    <Typography variant="subtitle2" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800 }}>
-                                        <DataObject sx={{ fontSize: 18 }} /> RANGE: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD-MMM') : '--'} TO {newLeave.endDate ? dayjs(newLeave.endDate).format('DD-MMM-YYYY').toUpperCase() : '--'}
-                                    </Typography>
-                                    <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 600 }}>
-                                        Format is strictly Day-Month-Year (e.g. 12-FEB-2026)
-                                    </Typography>
-                                </Box>
                                 <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
                                 <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
                             </>
