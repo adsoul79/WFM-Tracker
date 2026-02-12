@@ -129,13 +129,14 @@ const Dashboard = () => {
             return;
         }
 
-        // Personal Hours Validation - Extremely Robust Detection
-        const leaveTypeObj = (leaveTypes || []).find(t => t.code === newLeave.type);
-        const isPersonalHours = (newLeave.type === 'PERSONAL_HOURS' ||
-            newLeave.type === 'PERSONAL' ||
-            String(newLeave.type).includes('Personal') ||
-            leaveTypeObj?.isHourly === true);
+        // Universal Hourly Check Logic
+        const checkIsHourly = (type) => {
+            const normalized = String(type || '').toUpperCase().replace(/\s/g, '_');
+            const typeObj = (leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+            return normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!typeObj?.isHourly;
+        };
 
+        const isPersonalHours = checkIsHourly(newLeave.type);
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
@@ -150,9 +151,8 @@ const Dashboard = () => {
             // Monthly Limit Check (Max 6 hours)
             const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
             const existingPersonalLeaves = leaveRecords.filter(l => {
-                const typeObj = (leaveTypes || []).find(t => t.code === l.type);
                 return String(l.employeeId) === String(selectedEmp.id) &&
-                    (typeObj?.isHourly || ['PERSONAL_HOURS', 'PERSONAL'].includes(l.type)) &&
+                    checkIsHourly(l.type) &&
                     dayjs(l.startDate).format('YYYY-MM') === currentMonth;
             });
             const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
@@ -418,55 +418,75 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    {((['PERSONAL_HOURS', 'PERSONAL'].includes(newLeave.type) || String(newLeave.type).includes('Personal') || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly)) ? (
-                        <>
-                            <Box sx={{ mb: 1 }}>
-                                <Typography variant="caption" color="primary" sx={{ fontWeight: 600 }}>
-                                    Fixed Format: DD / MM / YYYY — Selection: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD / MM / YYYY') : '-- / -- / ----'}
-                                </Typography>
-                            </Box>
-                            <TextField
-                                fullWidth
-                                label="Date"
-                                margin="normal"
-                                type="date"
-                                InputLabelProps={{ shrink: true }}
-                                value={newLeave.startDate}
-                                onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
-                                sx={{ mb: 2 }}
-                            />
-                            <TextField
-                                fullWidth
-                                label="Duration (Hours)"
-                                margin="normal"
-                                type="number"
-                                inputProps={{ min: 0.5, max: 3, step: 0.5 }}
-                                value={newLeave.duration || ''}
-                                onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
-                                helperText="Max 3 hours per day. Monthly limit: 6 hours."
-                            />
-                        </>
-                    ) : (
-                        <>
-                            <Box sx={{ mb: 2 }}>
-                                <Typography variant="caption" color="primary" sx={{ fontWeight: 600, display: 'block', mb: 0.5 }}>
-                                    Format: DD / MM / YYYY
-                                </Typography>
-                                <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 1 }}>
-                                    From: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD / MM / YYYY') : '--'} To: {newLeave.endDate ? dayjs(newLeave.endDate).format('DD / MM / YYYY') : '--'}
-                                </Typography>
-                            </Box>
-                            <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
-                            <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
-                        </>
-                    )}
+                    {(() => {
+                        const checkIsHourly = (type) => {
+                            const normalized = String(type || '').toUpperCase().replace(/\s/g, '_');
+                            const typeObj = (leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+                            return normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!typeObj?.isHourly;
+                        };
+                        const isHourly = checkIsHourly(newLeave.type);
+
+                        if (isHourly) {
+                            return (
+                                <>
+                                    <Box sx={{ p: 2, bgcolor: '#F0F9FF', borderRadius: '8px', border: '1px solid #BAE6FD', mb: 2 }}>
+                                        <Typography variant="subtitle2" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800 }}>
+                                            <DataObject sx={{ fontSize: 18 }} /> SELECTION: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD-MMM-YYYY').toUpperCase() : '--'}
+                                        </Typography>
+                                        <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 600 }}>
+                                            Format is strictly Day-Month-Year (e.g. 12-FEB)
+                                        </Typography>
+                                    </Box>
+                                    <TextField
+                                        fullWidth
+                                        label="Date"
+                                        margin="normal"
+                                        type="date"
+                                        InputLabelProps={{ shrink: true }}
+                                        value={newLeave.startDate}
+                                        onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
+                                        sx={{ mb: 2 }}
+                                    />
+                                    <TextField
+                                        fullWidth
+                                        label="Duration (Hours)"
+                                        margin="normal"
+                                        type="number"
+                                        inputProps={{ min: 0.5, max: 3, step: 0.5 }}
+                                        value={newLeave.duration || ''}
+                                        onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
+                                        helperText="Max 3 hours per day. Monthly limit: 6 hours."
+                                    />
+                                </>
+                            );
+                        }
+
+                        return (
+                            <>
+                                <Box sx={{ p: 2, bgcolor: '#F0F9FF', borderRadius: '8px', border: '1px solid #BAE6FD', mb: 2 }}>
+                                    <Typography variant="subtitle2" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800 }}>
+                                        <DataObject sx={{ fontSize: 18 }} /> RANGE: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD-MMM') : '--'} TO {newLeave.endDate ? dayjs(newLeave.endDate).format('DD-MMM-YYYY').toUpperCase() : '--'}
+                                    </Typography>
+                                    <Typography variant="caption" color="textSecondary" sx={{ fontWeight: 600 }}>
+                                        Format is strictly Day-Month-Year (e.g. 12-FEB-2026)
+                                    </Typography>
+                                </Box>
+                                <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
+                                <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
+                            </>
+                        );
+                    })()}
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
                     <Button
                         variant="contained"
                         onClick={handleAddLeave}
-                        disabled={!newLeave.startDate || (!((['PERSONAL_HOURS', 'PERSONAL'].includes(newLeave.type) || String(newLeave.type).includes('Personal') || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly)) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))}
+                        disabled={!newLeave.startDate || (() => {
+                            const normalized = String(newLeave.type || '').toUpperCase().replace(/\s/g, '_');
+                            const isHourly = normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!(leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized)?.isHourly;
+                            return !isHourly && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)));
+                        })()}
                         sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
                     >
                         Submit
