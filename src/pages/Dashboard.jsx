@@ -138,7 +138,7 @@ const Dashboard = () => {
                 return;
             }
             if (duration > 3) {
-                alert('Personal Permission cannot exceed 3 hours per day.');
+                alert('Personal Hours cannot exceed 3 hours per day.');
                 return;
             }
 
