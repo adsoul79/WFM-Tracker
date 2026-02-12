@@ -129,9 +129,9 @@ const Dashboard = () => {
             return;
         }
 
-        // Personal Hours Validation
-        const leaveTypeObj = (leaveTypes || []).find(t => t.code === newLeave.type);
-        const isPersonalHours = leaveTypeObj?.isHourly;
+        // Personal Hours Validation - Robust Check
+        const isPersonalHours = ['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) ||
+            (leaveTypes || []).find(t => t.code === newLeave.type)?.isHourly;
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
@@ -331,7 +331,13 @@ const Dashboard = () => {
                                         isAdminMode={isAdminMode}
                                         onAddLeave={(e) => {
                                             setSelectedEmp(e);
-                                            setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+                                            // Ensure clean slate with today's date and default to ANNUAL
+                                            setNewLeave({
+                                                type: 'ANNUAL',
+                                                startDate: dayjs().format('YYYY-MM-DD'),
+                                                endDate: dayjs().format('YYYY-MM-DD'),
+                                                duration: ''
+                                            });
                                             setOpenAddLeave(true);
                                         }}
                                         onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
@@ -408,7 +414,7 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    {((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly ? (
+                    {(['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly) ? (
                         <>
                             <TextField
                                 fullWidth
@@ -440,7 +446,14 @@ const Dashboard = () => {
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
-                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
+                    <Button
+                        variant="contained"
+                        onClick={handleAddLeave}
+                        disabled={!newLeave.startDate || (!(['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))}
+                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
+                    >
+                        Submit
+                    </Button>
                 </DialogActions>
             </Dialog>
 
