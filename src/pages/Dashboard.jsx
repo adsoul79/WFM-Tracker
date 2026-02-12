@@ -26,7 +26,7 @@ const Dashboard = () => {
 
     const [newEmp, setNewEmp] = useState({ name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: dayjs().format('YYYY-MM-DD') });
     const [editEmp, setEditEmp] = useState({ id: null, name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: '' });
-    const [newLeave, setNewLeave] = useState({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD') });
+    const [newLeave, setNewLeave] = useState({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
     const [editLeave, setEditLeave] = useState({ id: null, type: 'Annual', startDate: '', endDate: '' });
 
     // KPIs with trend calculation
@@ -130,7 +130,7 @@ const Dashboard = () => {
         }
 
         // Personal Hours Validation
-        const isPersonalHours = newLeave.type === 'PERSONAL_HOURS' || newLeave.type === 'Personal Hours';
+        const isPersonalHours = ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type);
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
@@ -146,9 +146,11 @@ const Dashboard = () => {
             const currentMonth = dayjs(newLeave.startDate).format('YYYY-MM');
             const existingPersonalLeaves = leaveRecords.filter(l =>
                 String(l.employeeId) === String(selectedEmp.id) &&
-                (l.type === 'PERSONAL_HOURS' || l.type === 'Personal Hours') &&
-                dayjs(l.startDate).format('YYYY-MM') === currentMonth
-            );
+            const existingPersonalLeaves = leaveRecords.filter(l =>
+                    String(l.employeeId) === String(selectedEmp.id) &&
+                    ['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(l.type) &&
+                    dayjs(l.startDate).format('YYYY-MM') === currentMonth
+                );
             const usedHours = existingPersonalLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
             if (usedHours + duration > 6) {
@@ -193,7 +195,7 @@ const Dashboard = () => {
             // Don't block UI on notification failure
         }
 
-        setNewLeave({ type: 'Annual', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+        setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
         setOpenAddLeave(false);
     };
 
@@ -327,7 +329,11 @@ const Dashboard = () => {
                                         employee={emp}
                                         leaveRecords={leaveRecords}
                                         isAdminMode={isAdminMode}
-                                        onAddLeave={(e) => { setSelectedEmp(e); setOpenAddLeave(true); }}
+                                        onAddLeave={(e) => {
+                                            setSelectedEmp(e);
+                                            setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+                                            setOpenAddLeave(true);
+                                        }}
                                         onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
                                         onEdit={(e) => { setEditEmp({ id: e.id, name: e.name, entitlement: e.entitlement, type: e.type, team: e.team, workPattern: e.workPattern, status: e.status || 'Active', joinDate: e.joinDate }); setOpenEditEmp(true); }}
                                         onDelete={(e) => { if (window.confirm(`Delete ${e.name}? This will also remove all their leave records.`)) removeEmployee(e.id); }}
@@ -399,7 +405,7 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    {(newLeave.type === 'PERSONAL_HOURS' || newLeave.type === 'Personal Hours') ? (
+                    {['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type) ? (
                         <>
                             <TextField
                                 fullWidth
@@ -431,7 +437,7 @@ const Dashboard = () => {
                 </DialogContent>
                 <DialogActions sx={{ p: 2, pt: 1 }}>
                     <Button onClick={() => setOpenAddLeave(false)} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
-                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!(newLeave.type === 'PERSONAL_HOURS' || newLeave.type === 'Personal Hours') && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
+                    <Button variant="contained" onClick={handleAddLeave} disabled={!newLeave.startDate || (!['PERSONAL_HOURS', 'Personal Hours', 'PERSONAL', 'Personal Permission'].includes(newLeave.type) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>Submit</Button>
                 </DialogActions>
             </Dialog>
 
