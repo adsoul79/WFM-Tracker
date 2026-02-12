@@ -129,9 +129,13 @@ const Dashboard = () => {
             return;
         }
 
-        // Personal Hours Validation - Robust Check
-        const isPersonalHours = ['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) ||
-            (leaveTypes || []).find(t => t.code === newLeave.type)?.isHourly;
+        // Personal Hours Validation - Extremely Robust Detection
+        const leaveTypeObj = (leaveTypes || []).find(t => t.code === newLeave.type);
+        const isPersonalHours = (newLeave.type === 'PERSONAL_HOURS' ||
+            newLeave.type === 'PERSONAL' ||
+            String(newLeave.type).includes('Personal') ||
+            leaveTypeObj?.isHourly === true);
+
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
@@ -414,8 +418,13 @@ const Dashboard = () => {
                             <MenuItem key={type.code} value={type.code}>{type.name}</MenuItem>
                         ))}
                     </TextField>
-                    {(['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly) ? (
+                    {((['PERSONAL_HOURS', 'PERSONAL'].includes(newLeave.type) || String(newLeave.type).includes('Personal') || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly)) ? (
                         <>
+                            <Box sx={{ mb: 1 }}>
+                                <Typography variant="caption" color="primary" sx={{ fontWeight: 600 }}>
+                                    Fixed Format: DD / MM / YYYY — Selection: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD / MM / YYYY') : '-- / -- / ----'}
+                                </Typography>
+                            </Box>
                             <TextField
                                 fullWidth
                                 label="Date"
@@ -439,6 +448,14 @@ const Dashboard = () => {
                         </>
                     ) : (
                         <>
+                            <Box sx={{ mb: 2 }}>
+                                <Typography variant="caption" color="primary" sx={{ fontWeight: 600, display: 'block', mb: 0.5 }}>
+                                    Format: DD / MM / YYYY
+                                </Typography>
+                                <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 1 }}>
+                                    From: {newLeave.startDate ? dayjs(newLeave.startDate).format('DD / MM / YYYY') : '--'} To: {newLeave.endDate ? dayjs(newLeave.endDate).format('DD / MM / YYYY') : '--'}
+                                </Typography>
+                            </Box>
                             <TextField fullWidth label="Start Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.startDate} onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })} sx={{ mb: 2 }} />
                             <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={newLeave.endDate} onChange={(e) => setNewLeave({ ...newLeave, endDate: e.target.value })} error={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))} helperText={newLeave.endDate && dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate)) ? 'End date must be after start date' : ''} />
                         </>
@@ -449,7 +466,7 @@ const Dashboard = () => {
                     <Button
                         variant="contained"
                         onClick={handleAddLeave}
-                        disabled={!newLeave.startDate || (!(['PERSONAL_HOURS', 'PERSONAL', 'Personal Permission', 'Personal Hours'].includes(newLeave.type) || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))}
+                        disabled={!newLeave.startDate || (!((['PERSONAL_HOURS', 'PERSONAL'].includes(newLeave.type) || String(newLeave.type).includes('Personal') || ((leaveTypes || []).find(t => t.code === newLeave.type))?.isHourly)) && (!newLeave.endDate || dayjs(newLeave.endDate).isBefore(dayjs(newLeave.startDate))))}
                         sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}
                     >
                         Submit
