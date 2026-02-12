@@ -854,14 +854,14 @@ class PDFReportGenerator {
                 const multiplier = this.getDeductionValue(leaveType);
                 const rawDays = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                 const actualDays = Number((rawDays * multiplier).toFixed(2));
-                const isPersonalPermission = String(leave.type).toUpperCase() === 'PERSONAL';
+                const isPersonalHours = String(leave.type).toUpperCase() === 'PERSONAL_HOURS';
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);
-                this.doc.text(String(leave.type).toUpperCase(), curX, this.currentY); curX += colWidths[0];
+                this.doc.text(String(leave.type).toUpperCase().replace('_', ' '), curX, this.currentY); curX += colWidths[0];
                 this.doc.text(dayjs(leave.startDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[1];
-                this.doc.text(isPersonalPermission ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[2];
-                this.doc.text(isPersonalPermission ? `${leave.duration || 0}h` : actualDays.toString(), curX, this.currentY); curX += colWidths[3];
+                this.doc.text(isPersonalHours ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY'), curX, this.currentY); curX += colWidths[2];
+                this.doc.text(isPersonalHours ? `${leave.duration || 0}h` : actualDays.toString(), curX, this.currentY); curX += colWidths[3];
 
                 this.doc.setFillColor(...(status === 'Approved' ? this.colors.success : this.colors.accent));
                 this.doc.circle(curX + 2, this.currentY - 1, 1.5, 'F');

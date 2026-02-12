@@ -32,6 +32,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                     <TableCell sx={{ fontWeight: 800 }}>Type</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }}>Start Date</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }}>End Date</TableCell>
+                                    <TableCell sx={{ fontWeight: 800 }} align="center">Hours</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }} align="center">Days</TableCell>
                                     <TableCell sx={{ fontWeight: 800 }} align="center">Status</TableCell>
                                     {isAdminMode && <TableCell sx={{ fontWeight: 800 }} align="right">Actions</TableCell>}
@@ -43,17 +44,20 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                     const multiplier = lType ? getDeductionValue(lType) : 1;
                                     const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                                     const actualDays = Number((rawDays * multiplier).toFixed(2));
-                                    const isPersonalPermission = String(leave.type).toUpperCase() === 'PERSONAL' || String(leave.type) === 'Personal Permission';
+                                    const isPersonalHours = String(leave.type).toUpperCase() === 'PERSONAL_HOURS' || String(leave.type) === 'Personal Hours';
 
                                     return (
                                         <TableRow key={leave.id}>
-                                            <TableCell sx={{ fontWeight: 400 }}>{String(leave.type).toUpperCase()}</TableCell>
+                                            <TableCell sx={{ fontWeight: 400 }}>{String(leave.type).toUpperCase().replace('_', ' ')}</TableCell>
                                             <TableCell>{dayjs(leave.startDate).format('DD/MM/YYYY')}</TableCell>
                                             <TableCell>
-                                                {isPersonalPermission ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY')}
+                                                {isPersonalHours ? '-' : dayjs(leave.endDate).format('DD/MM/YYYY')}
+                                            </TableCell>
+                                            <TableCell align="center" sx={{ fontWeight: 600, color: isPersonalHours ? 'primary.main' : 'inherit' }}>
+                                                {isPersonalHours ? `${leave.duration || 0}h` : '-'}
                                             </TableCell>
                                             <TableCell align="center" sx={{ fontWeight: 600 }}>
-                                                {isPersonalPermission ? `${leave.duration || 0}h` : actualDays}
+                                                {isPersonalHours ? '-' : actualDays}
                                             </TableCell>
                                             <TableCell align="center">
                                                 <Chip

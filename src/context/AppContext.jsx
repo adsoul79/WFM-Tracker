@@ -86,7 +86,7 @@ export const AppProvider = ({ children }) => {
         { id: '2', name: 'Sick', code: 'SICK', entitlement: 15, color: '#EF4444', isDeductible: false, deductionValue: 1 },
         { id: '3', name: 'Half Day', code: 'HALF', entitlement: 0, color: '#10B981', isDeductible: true, deductionValue: 0.45 },
         { id: '4', name: 'Public Holiday', code: 'HOLIDAY', entitlement: 0, color: '#F59E0B', isDeductible: false, deductionValue: 0 },
-        { id: '5', name: 'Personal Permission', code: 'PERSONAL', entitlement: 0, color: '#8B5CF6', isDeductible: false, deductionValue: 0 }
+        { id: '5', name: 'Personal Hours', code: 'PERSONAL_HOURS', entitlement: 0, color: '#8B5CF6', isDeductible: false, deductionValue: 0 }
     ];
 
     const defaultHolidays = [
@@ -113,16 +113,23 @@ export const AppProvider = ({ children }) => {
             };
 
             setEmployees(parseSafely(emp, defaultEmployees));
-            setLeaveRecords(parseSafely(records, []));
+
+            // Migration for records
+            const rawRecords = parseSafely(records, []);
+            const migratedRecords = rawRecords.map(r => ({
+                ...r,
+                type: (r.type === 'PERSONAL' || r.type === 'Personal Permission') ? 'PERSONAL_HOURS' : r.type
+            }));
+            setLeaveRecords(migratedRecords);
             // Migration handling for local storage
             let loadedTypes = parseSafely(types, defaultLeaveTypes);
 
-            // Ensure Personal Permission exists and has correct code
-            if (!loadedTypes.some(t => t.code === 'PERSONAL' || t.name === 'Personal Permission')) {
-                loadedTypes = [...loadedTypes, defaultLeaveTypes.find(t => t.code === 'PERSONAL')];
+            // Ensure Personal Hours exists and has correct code
+            if (!loadedTypes.some(t => t.code === 'PERSONAL_HOURS' || t.name === 'Personal Hours' || t.name === 'Personal Permission' || t.code === 'PERSONAL')) {
+                loadedTypes = [...loadedTypes.filter(t => t.code !== 'PERSONAL'), defaultLeaveTypes.find(t => t.code === 'PERSONAL_HOURS')];
             } else {
                 loadedTypes = loadedTypes.map(t =>
-                    t.name === 'Personal Permission' ? { ...t, code: 'PERSONAL' } : t
+                    (t.name === 'Personal Permission' || t.code === 'PERSONAL' || t.name === 'Personal Hours') ? { ...t, name: 'Personal Hours', code: 'PERSONAL_HOURS' } : t
                 );
             }
 
