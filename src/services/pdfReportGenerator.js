@@ -1156,6 +1156,7 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('Intelligence Summary', this.margin + 5, this.currentY + 8);
 
+            const projectedUsage = Math.min(employee.entitlement, Math.round((employee.used / Math.max(1, dayjs().month() + 1)) * 12));
             const insightText = `Staff member has utilized ${utilPercent.toFixed(0)}% of annual entitlement. Usage ${riskLevel === 'Low' ? 'remains optimal' : 'requires monitoring'}. Forecasted year-end consumption is ${projectedUsage} days. Personal hours usage is ${totalPersonalHours <= (dayjs().month() + 1 * 6) ? 'within limits' : 'exceeding average'}. Evaluation: ${riskLevel} Risk.`;
 
             this.setFont(9, 'normal');
