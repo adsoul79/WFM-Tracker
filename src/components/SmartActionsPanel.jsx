@@ -3,6 +3,7 @@ import { Paper, Typography, Box, Button, Dialog, DialogTitle, DialogContent, Men
 import { AutoFixHigh, PictureAsPdf, Biotech, PlayArrow } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
+import PDFReportGenerator from '../services/pdfReportGenerator';
 
 const SmartActionsPanel = () => {
     const { employees, leaveRecords, leaveTypes, getDeductionValue } = useAppContext();
@@ -118,7 +119,15 @@ const SmartActionsPanel = () => {
                     disableElevation
                     startIcon={<PictureAsPdf />}
                     sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 800, bgcolor: '#1E293B', justifyContent: 'flex-start' }}
-                    onClick={() => alert('Feature pending: PDF Engine update to align with new Executive KPI structure.')}
+                    onClick={() => {
+                        const generator = new PDFReportGenerator({
+                            employees,
+                            leaveRecords,
+                            leaveTypes,
+                            publicHolidays: [] // Add public holidays if needed, or pass from context if available
+                        });
+                        generator.generate();
+                    }}
                 >
                     Export Executive Report
                 </Button>

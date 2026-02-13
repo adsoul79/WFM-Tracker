@@ -602,9 +602,9 @@ class PDFReportGenerator {
     // EMPLOYEE SUMMARY TABLE
     generateEmployeeSummary() {
         this.newPage();
-        this.addTitle('Employee Leave Portfolio', 'Detailed utilization and entitlement summary');
+        this.addTitle('Leave Portfolio', 'Detailed utilization and entitlement summary');
 
-        const headers = ['Employee Name', 'Entitlement', 'Used', 'Balance', 'Usage %', 'Status'];
+        const headers = ['Name', 'Entitlement', 'Used', 'Balance', 'Usage %', 'Status'];
         const colWidths = [60, 25, 20, 20, 25, 20];
 
         this.setFont(9, 'bold');
@@ -886,12 +886,16 @@ class PDFReportGenerator {
             const barY = chartBottom - barH;
 
             // Bar
-            this.doc.setFillColor(...this.colors.accent);
+            if (d.isTarget) {
+                this.doc.setFillColor(...this.colors.primary); // Highlight selected month with Navy
+            } else {
+                this.doc.setFillColor(...this.colors.accent); // Others with Purple
+            }
             this.doc.rect(barX, barY, barWidth, barH, 'F');
 
             // X-Axis Label
-            this.setFont(7, 'bold');
-            this.doc.setTextColor(...this.colors.textSecondary);
+            this.setFont(7, d.isTarget ? 'bold' : 'normal');
+            this.doc.setTextColor(...(d.isTarget ? this.colors.primary : this.colors.textSecondary));
             this.doc.text(d.month, barX + (barWidth / 2), chartBottom + 4, { align: 'center' });
         });
 
@@ -950,45 +954,107 @@ class PDFReportGenerator {
         this.doc.text(label, x + 12, y + 5.5);
     }
 
-    calculateMonthlyStats(leaves) {
+    calculateMonthlyStats(leaves, selectedMonth, selectedYear, isYTD = false) {
         const months = [];
-        const today = dayjs();
-        // Last 6 months
-        for (let i = 5; i >= 0; i--) {
-            const m = today.subtract(i, 'month');
+        const targetDate = dayjs().year(selectedYear).month(selectedMonth);
+
+        // Show 12 months for context
+        for (let i = 11; i >= 0; i--) {
+            const m = targetDate.subtract(i, 'month');
             const mName = m.format('MMM');
             const mKey = m.format('YYYY-MM');
 
-            const monthLeaves = leaves.filter(l => {
-                return dayjs(l.startDate).format('YYYY-MM') === mKey;
-            });
+            const monthLeaves = leaves.filter(l => dayjs(l.startDate).format('YYYY-MM') === mKey);
 
-            // Calculate total days (including Personal Hours converted approx 0.125 days/hr?)
-            // User: "Personal hours auto-converted to fractional days"
             const totalDays = monthLeaves.reduce((sum, l) => {
-                const isHourly = String(l.type).toUpperCase().includes('HOUR') || String(l.type).toUpperCase() === 'PERSONAL';
-                if (isHourly) {
+                const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+                const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+                if (typeObj?.isHourly || normalized === 'PERSONAL' || normalized === 'PERSONAL_HOURS') {
                     return sum + ((Number(l.duration) || 0) / 8);
                 }
-                // We need deduction logic here, simplify for aggregation
-                return sum + ((dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1));
+                const multiplier = this.getDeductionValue(typeObj);
+                const rawDays = dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1;
+                return sum + (rawDays * multiplier);
             }, 0);
 
-            months.push({ month: mName, totalDays, rollingAvg: totalDays }); // Placeholder rolling
+            months.push({
+                month: mName,
+                totalDays: Number(totalDays.toFixed(1)),
+                isTarget: mKey === targetDate.format('YYYY-MM')
+            });
         }
         return months;
     }
 
+    calculateBurnoutScore(leaves, selectedMonth, selectedYear, personalHours) {
+        const startOfMonth = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
+        const endOfMonth = startOfMonth.endOf('month');
+
+        // 1. Leave Density (40%)
+        const workingDays = 22; // Average
+        const leaveDays = leaves.reduce((sum, l) => {
+            const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+            const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+            if (typeObj?.isHourly || normalized === 'PERSONAL') return sum;
+            return sum + (dayjs.min(dayjs(l.endDate), endOfMonth).diff(dayjs.max(dayjs(l.startDate), startOfMonth), 'day') + 1);
+        }, 0);
+        const densityScore = Math.min(100, (leaveDays / (workingDays * 0.4)) * 100) * 0.4;
+
+        // 2. Consecutive/Pattern (25%)
+        let clusterPoints = 0;
+        const sorted = [...leaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
+        for (let i = 0; i < sorted.length; i++) {
+            const duration = dayjs(sorted[i].endDate).diff(dayjs(sorted[i].startDate), 'day') + 1;
+            if (duration >= 3) clusterPoints += 15;
+
+            // Weekend attachment
+            const startDay = dayjs(sorted[i].startDate).day();
+            const endDay = dayjs(sorted[i].endDate).day();
+            if (startDay === 1 || endDay === 5) clusterPoints += 10;
+        }
+        const clusterScore = Math.min(25, clusterPoints);
+
+        // 3. Personal Hours Pressure (20%)
+        const pressureScore = Math.min(100, (personalHours / 6) * 100) * 0.2;
+
+        // 4. Unplanned Ratio (15%)
+        const unplanned = leaves.filter(l => {
+            const t = String(l.type).toUpperCase();
+            return t === 'SICK' || t === 'EMERGENCY' || t === 'UNPAID';
+        }).length;
+        const unplannedRatio = leaves.length > 0 ? (unplanned / leaves.length) : 0;
+        const unplannedScore = (unplannedRatio > 0.5 ? 100 : unplannedRatio * 200) * 0.15;
+
+        const totalScore = Math.round(densityScore + clusterScore + pressureScore + unplannedScore);
+
+        let level = 'LOW';
+        if (totalScore > 60) level = 'HIGH';
+        else if (totalScore > 30) level = 'MODERATE';
+
+        return { score: totalScore, level };
+    }
+
     // AGENT SPECIFIC REPORT - NEW: 2-Page Intelligence Report
-    generateAgentReport(employeeId) {
+    generateAgentReport(employeeId, settings = {}) {
         try {
+            const { month = dayjs().month(), year = dayjs().year(), type = 'MONTHLY', compare = false } = settings;
             const employee = this.data.employees.find(e => String(e.id) === String(employeeId));
             if (!employee) throw new Error('Employee not found');
 
-            const employeeLeaves = this.data.leaveRecords.filter(l => String(l.employeeId) === String(employeeId));
+            const allLeaves = this.data.leaveRecords.filter(l => String(l.employeeId) === String(employeeId));
+
+            // --- FILTERING LOGIC ---
+            const startDate = type === 'MONTHLY'
+                ? dayjs().year(year).month(month).startOf('month')
+                : dayjs().year(year).startOf('year');
+            const endDate = dayjs().year(year).month(month).endOf('month');
+
+            const employeeLeaves = allLeaves.filter(l => {
+                const lStart = dayjs(l.startDate);
+                return lStart.isSameOrAfter(startDate, 'day') && lStart.isSameOrBefore(endDate, 'day');
+            });
 
             // --- DATA PREPARATION ---
-            // Calculate Personal Hours
             const personalHoursLeaves = employeeLeaves.filter(l => {
                 const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
                 const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
@@ -996,15 +1062,22 @@ class PDFReportGenerator {
             });
             const totalPersonalHours = personalHoursLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
-            // Stats
-            const daysUsed = Math.min(employee.used, employee.entitlement); // Cap at entitlement for bar? No, show real usage.
-            const balance = Math.max(0, employee.entitlement - employee.used);
-            const utilPercent = Math.min(100, (employee.used / employee.entitlement) * 100);
+            // Period Days Used (for the selected period)
+            const periodUsed = employeeLeaves.reduce((sum, l) => {
+                const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+                const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+                if (typeObj?.isHourly || normalized === 'PERSONAL') return sum;
+                const multiplier = this.getDeductionValue(typeObj);
+                const rawDays = this.calculateUsedDays(l.startDate, l.endDate, employee.type);
+                return sum + (rawDays * multiplier);
+            }, 0);
 
-            // Projection
-            const currentMonth = dayjs().month() + 1; // 1-12
-            const projectedUsage = Math.round((employee.used / currentMonth) * 12);
-            const riskLevel = utilPercent > 85 ? 'High' : (utilPercent > 70 ? 'Moderate' : 'Low');
+            const balance = Math.max(0, employee.entitlement - employee.used);
+            const utilPercent = (employee.used / employee.entitlement) * 100;
+
+            // AI Burnout Model
+            const burnout = this.calculateBurnoutScore(employeeLeaves, month, year, totalPersonalHours);
+            const riskLevel = burnout.level;
 
             // --- PAGE 1: EXECUTIVE SUMMARY ---
 
@@ -1021,17 +1094,21 @@ class PDFReportGenerator {
 
             // Title
             this.setFont(18, 'bold');
-            this.doc.text('Employee Leave Intelligence', this.margin + 20, 20);
+            this.doc.text('Leave Intelligence', this.margin + 20, 20);
             this.setFont(10, 'normal');
             this.doc.setTextColor(200, 200, 255);
-            this.doc.text(`Generated: ${dayjs().format('DD MMM YYYY')} | Period: YTD ${dayjs().year()}`, this.margin + 20, 28);
+            const periodLabel = type === 'MONTHLY'
+                ? `${dayjs().month(month).format('MMMM')} ${year} (Monthly Report)`
+                : `Jan – ${dayjs().month(month).format('MMM')} ${year} (YTD)`;
+            this.doc.text(`Generated: ${dayjs().format('DD MMM YYYY')} | Period: ${periodLabel}`, this.margin + 20, 28);
 
-            // Employee Info (Right)
+            // Staff Info (Right)
             this.doc.setTextColor(255, 255, 255);
             this.setFont(14, 'bold');
             this.doc.text(employee.name, this.pageWidth - this.margin, 20, { align: 'right' });
             this.setFont(10, 'normal');
-            this.doc.text(`${employee.role || 'Staff'}`, this.pageWidth - this.margin, 28, { align: 'right' });
+            const roleLabel = (employee.role === 'Employee' || !employee.role) ? 'Staff Member' : employee.role;
+            this.doc.text(roleLabel, this.pageWidth - this.margin, 28, { align: 'right' });
 
             this.currentY = 55;
 
@@ -1047,20 +1124,18 @@ class PDFReportGenerator {
             this.drawProgressCard(cardX, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
             cardX += cardW + 5;
 
-            // Used
-            this.drawProgressCard(cardX, this.currentY, cardW, 'Utilized', `${employee.used}d`, `${utilPercent.toFixed(0)}%`, utilPercent, utilPercent > 80 ? this.colors.danger : this.colors.accent);
+            // Used in Period
+            const periodLabelShort = type === 'MONTHLY' ? dayjs().month(month).format('MMM') : 'YTD';
+            this.drawProgressCard(cardX, this.currentY, cardW, `Used (${periodLabelShort})`, `${periodUsed.toFixed(1)}d`, '', (periodUsed / employee.entitlement) * 100, this.colors.accent);
             cardX += cardW + 5;
 
             // Personal Hours
-            const phPercent = (totalPersonalHours / (6 * 12)) * 100; // Assuming 72h annual limit roughly or just monthly?
-            // "Maximum 6 hours per month".
-            // Let's show YTD usage.
-            this.drawProgressCard(cardX, this.currentY, cardW, 'Personal Hrs', `${totalPersonalHours}h`, 'YTD', phPercent, totalPersonalHours > (currentMonth * 6) ? this.colors.danger : this.colors.warning);
+            this.drawProgressCard(cardX, this.currentY, cardW, 'Personal Hrs', `${totalPersonalHours}h`, type, (totalPersonalHours / 6) * 100, totalPersonalHours > 4.5 ? this.colors.danger : this.colors.warning);
             cardX += cardW + 5;
 
             // Balance
             const balPercent = (balance / employee.entitlement) * 100;
-            this.drawProgressCard(cardX, this.currentY, cardW, 'Balance', `${balance}d`, 'Remaining', balPercent, this.colors.success);
+            this.drawProgressCard(cardX, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'Remaining', balPercent, this.colors.success);
 
             this.currentY += 40;
 
@@ -1069,10 +1144,7 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('Utilization Trend & Analysis', this.margin, this.currentY - 5);
 
-            const monthlyStats = this.calculateMonthlyStats(employeeLeaves);
-            // Invert to chronological order for chart? calculateMonthlyStats returns reverse check?
-            // "Last 6 months" loop 5 down to 0... [Month-5, Month-4... Month-0] -> Correct.
-
+            const monthlyStats = this.calculateMonthlyStats(allLeaves, month, year, type === 'YTD');
             this.drawAdvancedTrendChart(this.margin, this.currentY, this.contentWidth, 60, monthlyStats);
             this.currentY += 70;
 
@@ -1084,7 +1156,7 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('Intelligence Summary', this.margin + 5, this.currentY + 8);
 
-            const insightText = `Employee has utilized ${utilPercent.toFixed(0)}% of annual entitlement. Usage ${riskLevel === 'Low' ? 'remains optimal' : 'requires monitoring'}. Forecasted year-end consumption is ${projectedUsage} days. Personal hours usage is ${totalPersonalHours <= (currentMonth * 6) ? 'within limits' : 'exceeding average'}. Evaluation: ${riskLevel} Risk.`;
+            const insightText = `Staff member has utilized ${utilPercent.toFixed(0)}% of annual entitlement. Usage ${riskLevel === 'Low' ? 'remains optimal' : 'requires monitoring'}. Forecasted year-end consumption is ${projectedUsage} days. Personal hours usage is ${totalPersonalHours <= (dayjs().month() + 1 * 6) ? 'within limits' : 'exceeding average'}. Evaluation: ${riskLevel} Risk.`;
 
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
@@ -1093,13 +1165,38 @@ class PDFReportGenerator {
 
             // 5. Compliance Section
             const complianceY = this.currentY + 25;
-            // Check limits
-            const isPhValid = totalPersonalHours <= (currentMonth * 6);
-            const isBalValid = employee.used <= employee.entitlement;
+            // Check limits (Monthly logic)
+            const isPhValid = totalPersonalHours <= 6;
+            const isDensityValid = burnout.score < 60;
 
             this.drawComplianceBadge(this.margin + 5, complianceY, 'Personal Hours Limit', isPhValid ? 'Pass' : 'Warning');
-            this.drawComplianceBadge(this.margin + 60, complianceY, 'Entitlement Adherence', isBalValid ? 'Pass' : 'Warning');
-            this.drawComplianceBadge(this.margin + 115, complianceY, 'Distribution Balance', 'Pass'); // Placeholder
+            this.drawComplianceBadge(this.margin + 60, complianceY, 'Burnout Risk Factor', isDensityValid ? 'Pass' : 'Warning');
+            this.drawComplianceBadge(this.margin + 115, complianceY, 'Period Utilization', periodUsed < 10 ? 'Pass' : 'Warning');
+
+            // 6. Comparison Mode (If Enabled)
+            if (compare && type === 'MONTHLY') {
+                this.currentY = complianceY + 15;
+                this.doc.setFillColor(...this.colors.surface);
+                this.doc.rect(this.margin, this.currentY, this.contentWidth, 20, 'F');
+
+                const prevMonth = dayjs().year(year).month(month).subtract(1, 'month');
+                const prevLeaves = allLeaves.filter(l => dayjs(l.startDate).format('YYYY-MM') === prevMonth.format('YYYY-MM'));
+                const prevHours = prevLeaves.reduce((sum, l) => {
+                    const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+                    const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+                    return sum + (normalized === 'PERSONAL' || normalized === 'PERSONAL_HOURS' || typeObj?.isHourly ? (Number(l.duration) || 0) : 0);
+                }, 0);
+
+                const diff = (totalPersonalHours - prevHours).toFixed(2);
+                const percent = prevHours > 0 ? ((diff / prevHours) * 100).toFixed(0) : '100';
+
+                this.setFont(10, 'bold');
+                this.doc.setTextColor(...this.colors.primary);
+                this.doc.text('Monthly Comparison', this.margin + 5, this.currentY + 7);
+                this.setFont(9, 'normal');
+                this.doc.setTextColor(...this.colors.text);
+                this.doc.text(`${prevMonth.format('MMM YYYY')}: ${prevHours}h  |  ${dayjs().month(month).format('MMM YYYY')}: ${totalPersonalHours}h  |  Change: ${diff > 0 ? '+' : ''}${diff}h (${percent}%)`, this.margin + 5, this.currentY + 14);
+            }
 
             // --- PAGE 2: DETAILED RECORD ---
             this.newPage();
@@ -1184,13 +1281,17 @@ class PDFReportGenerator {
 
             this.setFont(11, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('Manager Insight Snapshot', this.margin + 5, this.currentY + 8);
+            this.doc.text('AI Burnout & Risk Model', this.margin + 5, this.currentY + 8);
 
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const recText = `Usage pattern is ${riskLevel === 'Low' ? 'balanced' : 'accelerated'}. No immediate burnout indicators detected. Recommendation: ${riskLevel === 'Low' ? 'Encourage planned breaks in Q4.' : 'Discuss leave plan redistribution.'}`;
-            // Correctly wrap text to fit within the snapshot box
-            const splitRecText = this.doc.splitTextToSize(recText, this.contentWidth - 10);
+            const burnoutText = `Burnout Score: ${burnout.score}/100 [Level: ${burnout.level}]. Factors: Leave Density ${burnout.score > 30 ? 'High' : 'Low'}, Cluster Detection ${burnout.score > 50 ? 'Active' : 'Neutral'}, Personal Pressure ${totalPersonalHours > 4.5 ? 'High' : 'Stable'}.`;
+            const recText = burnout.level === 'LOW'
+                ? "Recommendation: Maintain balanced leave planning. Burnout risk is currently minimal."
+                : `Recommendation: Immediate workload redistribution required. High cluster density for ${dayjs().month(month).format('MMMM')} detected.`;
+
+            const fullInsight = burnoutText + " " + recText;
+            const splitRecText = this.doc.splitTextToSize(fullInsight, this.contentWidth - 10);
             this.doc.text(splitRecText, this.margin + 5, this.currentY + 16);
 
             this.addFooter();

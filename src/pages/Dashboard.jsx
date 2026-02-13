@@ -29,6 +29,15 @@ const Dashboard = () => {
     const [newLeave, setNewLeave] = useState({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
     const [editLeave, setEditLeave] = useState({ id: null, type: 'Annual', startDate: '', endDate: '' });
 
+    // Report Control Modal State
+    const [openReportModal, setOpenReportModal] = useState(false);
+    const [reportSettings, setReportSettings] = useState({
+        month: dayjs().month(), // 0-indexed
+        year: dayjs().year(),
+        type: 'MONTHLY',
+        compare: false
+    });
+
     // KPIs with trend calculation
     const today = dayjs();
     const lastWeek = today.subtract(7, 'days');
@@ -226,15 +235,22 @@ const Dashboard = () => {
 
 
     const handleDownloadAgentReport = (employee) => {
+        setSelectedEmp(employee);
+        setOpenReportModal(true);
+    };
+
+    const executePDFReport = () => {
         try {
             const reportData = {
                 employees,
                 leaveRecords,
                 leaveTypes,
-                publicHolidays
+                publicHolidays,
+                settings: reportSettings
             };
             const generator = new PDFReportGenerator(reportData);
-            generator.generateAgentReport(employee.id);
+            generator.generateAgentReport(selectedEmp.id, reportSettings);
+            setOpenReportModal(false);
         } catch (error) {
             console.error('Error generating agent report:', error);
             alert(`Error: ${error.message}`);
@@ -501,6 +517,90 @@ const Dashboard = () => {
                     <TextField fullWidth label="End Date" margin="normal" type="date" InputLabelProps={{ shrink: true }} value={editLeave.endDate} onChange={(e) => setEditLeave({ ...editLeave, endDate: e.target.value })} />
                 </DialogContent>
                 <DialogActions><Button onClick={() => setOpenEditLeave(false)}>Cancel</Button><Button variant="contained" onClick={() => { updateLeave(editLeave.id, { type: editLeave.type, startDate: editLeave.startDate, endDate: editLeave.endDate }); setOpenEditLeave(false); }}>Save</Button></DialogActions>
+            </Dialog>
+
+            {/* Report settings Modal */}
+            <Dialog
+                open={openReportModal}
+                onClose={() => setOpenReportModal(false)}
+                maxWidth="xs"
+                fullWidth
+                PaperProps={{ sx: { borderRadius: '16px', p: 1 } }}
+            >
+                <DialogTitle sx={{ fontWeight: 800, color: '#1E293B' }}>Report Specifications</DialogTitle>
+                <DialogContent>
+                    <DialogContentText sx={{ mb: 3, fontSize: '0.875rem' }}>
+                        Configure the Intelligence Report for <strong>{selectedEmp?.name}</strong>.
+                    </DialogContentText>
+
+                    <Grid container spacing={2}>
+                        <Grid item xs={6}>
+                            <FormControl fullWidth margin="dense">
+                                <InputLabel>Month</InputLabel>
+                                <Select
+                                    value={reportSettings.month}
+                                    label="Month"
+                                    onChange={(e) => setReportSettings({ ...reportSettings, month: e.target.value })}
+                                >
+                                    {dayjs.months().map((m, i) => (
+                                        <MenuItem key={m} value={i}>{m}</MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={6}>
+                            <FormControl fullWidth margin="dense">
+                                <InputLabel>Year</InputLabel>
+                                <Select
+                                    value={reportSettings.year}
+                                    label="Year"
+                                    onChange={(e) => setReportSettings({ ...reportSettings, year: e.target.value })}
+                                >
+                                    {[2024, 2025, 2026].map(y => (
+                                        <MenuItem key={y} value={y}>{y}</MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+
+                        <Grid item xs={12}>
+                            <FormControl fullWidth margin="dense">
+                                <InputLabel>Report Type</InputLabel>
+                                <Select
+                                    value={reportSettings.type}
+                                    label="Report Type"
+                                    onChange={(e) => setReportSettings({ ...reportSettings, type: e.target.value })}
+                                >
+                                    <MenuItem value="MONTHLY">Monthly Report</MenuItem>
+                                    <MenuItem value="YTD">Year to Date (YTD)</MenuItem>
+                                </Select>
+                            </FormControl>
+                        </Grid>
+
+                        <Grid item xs={12}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1, p: 1.5, bgcolor: '#F8FAFC', borderRadius: '8px' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>Compare with Previous Month</Typography>
+                                <Chip
+                                    label={reportSettings.compare ? "ON" : "OFF"}
+                                    color={reportSettings.compare ? "primary" : "default"}
+                                    size="small"
+                                    onClick={() => setReportSettings({ ...reportSettings, compare: !reportSettings.compare })}
+                                    sx={{ fontWeight: 800, cursor: 'pointer' }}
+                                />
+                            </Box>
+                        </Grid>
+                    </Grid>
+                </DialogContent>
+                <DialogActions sx={{ p: 3 }}>
+                    <Button onClick={() => setOpenReportModal(false)} sx={{ textTransform: 'none', fontWeight: 600 }}>Cancel</Button>
+                    <Button
+                        variant="contained"
+                        onClick={executePDFReport}
+                        sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 700, px: 3, bgcolor: '#002060', '&:hover': { bgcolor: '#001a4d' } }}
+                    >
+                        Generate Report
+                    </Button>
+                </DialogActions>
             </Dialog>
         </Box>
     );
