@@ -232,7 +232,8 @@ export const AppProvider = ({ children }) => {
 
             const totalUsed = empLeaves.reduce((sum, leave) => {
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
-                if (!leaveType?.isDeductible) return sum;
+                // SKIP deduction if it's hourly or Personal Hours
+                if (!leaveType?.isDeductible || leaveType?.isHourly || leave.type === 'PERSONAL_HOURS' || leave.type === 'Personal Hours') return sum;
 
                 const multiplier = Number(leaveType.deductionValue) || 0;
                 const days = calculateUsedDays(leave.startDate, leave.endDate, emp.type);
@@ -781,7 +782,7 @@ export const AppProvider = ({ children }) => {
             }).catch(err => console.warn('[Teams Notify] Failed to trigger notification:', err));
         }
 
-        if (leaveTypeObj?.isDeductible) {
+        if (leaveTypeObj?.isDeductible && !leaveTypeObj?.isHourly) {
             const val = getDeductionValue(leaveTypeObj);
             setEmployees(employees.map(e =>
                 String(e.id) === strEmployeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
