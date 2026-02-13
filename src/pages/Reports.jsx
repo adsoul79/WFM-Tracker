@@ -737,6 +737,9 @@ const Reports = () => {
             // use 'leaveRecords' which is now filtered
             const leaveDataRows = leaveRecords.map(l => {
                 const emp = employees.find(e => String(e.id) === String(l.employeeId));
+                const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                const isHourly = lType?.isHourly || String(l.type).toUpperCase().replace(/\s/g, '_') === 'PERSONAL_HOURS' || String(l.type).toUpperCase() === 'PERSONAL';
+
                 return {
                     'Employee_Name': emp?.name || 'Unknown',
                     'ID': emp?.id || 'N/A',
@@ -744,7 +747,7 @@ const Reports = () => {
                     'Type': l.type,
                     'Start_Date': l.startDate,
                     'End_Date': l.endDate,
-                    'Days': Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type))).toFixed(2)),
+                    'Days': isHourly ? 0 : Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue(lType)).toFixed(2)),
                     'Status': l.status
                 };
             });
@@ -780,8 +783,8 @@ const Reports = () => {
 
             // --- Chart Data Ranges (Strategic Intelligence) ---
             // 1. Leave Type Distribution (B10:C16)
-            const leaveTypes = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
-            const leaveTypeData = leaveTypes.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
+            const leaveTypesList = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
+            const leaveTypeData = leaveTypesList.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
             XLSX.utils.sheet_add_aoa(wsDash, [['TYPE', 'DAYS'], ...leaveTypeData], { origin: 'B10' });
 
             // 2. Department Distribution (E10:F16)
@@ -807,7 +810,11 @@ const Reports = () => {
                 // "Cockpit" usually implies current status, but filtered is better if user selected a period.
                 const empLeaves = leaveRecords.filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved');
                 const totalDays = empLeaves.reduce((sum, l) => {
-                    const multiplier = getDeductionValue((Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type));
+                    const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                    const isHourly = lType?.isHourly || String(l.type).toUpperCase().replace(/\s/g, '_') === 'PERSONAL_HOURS' || String(l.type).toUpperCase() === 'PERSONAL';
+                    if (isHourly) return sum;
+
+                    const multiplier = getDeductionValue(lType);
                     return sum + (calculateUsedDays(l.startDate, l.endDate, emp.type) * multiplier);
                 }, 0);
                 const count = empLeaves.length;
@@ -819,12 +826,8 @@ const Reports = () => {
                     totalDays,
                     count,
                     avg,
-                    // Formulas commented out to prevent "Cannot access 'H'" error
-                    // { f: `ROUND(D${rowNum}*0.4+E${rowNum}*20+F${rowNum}*0.6,1)` },
                     "Risk Score Pending",
-                    // { f: `IF(G${rowNum}>=80,"Intervention",IF(G${rowNum}>=40,"Monitor","Stable"))` },
                     "Risk Tier Pending",
-                    // { f: 'IF(H' + rowNum + '="Intervention","Immediate Welfare Check","Standard Support")' }
                     "Recommendation Pending"
                 ]], { origin: `B${rowNum}` });
             });
