@@ -188,7 +188,6 @@ class PDFReportGenerator {
         roles.forEach(role => {
             const roleStaff = employees.filter(e => e.role === role);
             const spof = roleStaff.length === 1 ? 1 : 0;
-            // Cross-training deficiency (inverse of team size for small teams)
             const deficiency = roleStaff.length > 5 ? 0 : (1 - (roleStaff.length / 5));
 
             const score = (spof * 0.6) + (deficiency * 0.4);
@@ -198,30 +197,22 @@ class PDFReportGenerator {
         return srsMap;
     }
 
-    runMonteCarlo(awrs) {
-        const sim = runMonteCarlo(awrs, 1000);
-        // Seasonal stress remains here as it's specific to report visualization
+    runMonteCarlo(awrs, features) {
+        const sim = runMonteCarlo(awrs, features, this.data.leaveRecords, this.data.employees, 1000);
+        // Re-inject seasonal stress for report visualization parity
         const results = { stressPoints: new Array(12).fill(0) };
         for (let i = 0; i < 1000; i++) {
-            let month = (awrs > 0.5 && Math.random() > 0.6) ? (9 + Math.floor(Math.random() * 3)) : Math.floor(Math.random() * 12);
+            let month = (awrs > 0.4 && Math.random() > 0.6) ? (9 + Math.floor(Math.random() * 3)) : Math.floor(Math.random() * 12);
             results.stressPoints[month]++;
         }
         return {
             ...sim,
-            seasonalStress: results.stressPoints.map(v => (v / 1000) * 100),
-            probLowCoverage: (sim.probDisruption * 1.2) // Proxy for report compatibility
+            seasonalStress: results.stressPoints.map(v => (v / 1000) * 100)
         };
     }
 
     calculateLCI(awrs) {
-        const employees = this.data.employees || [];
-        const remainingMonths = 12 - dayjs().month();
-        const unusedEntitlement = employees.reduce((sum, e) => sum + (e.entitlement - e.used), 0);
-
-        const baseLCI = unusedEntitlement / Math.max(1, remainingMonths);
-        const multiplier = 1 + (awrs * 0.5); // Behavioral & Structural sensitivity
-
-        return baseLCI * multiplier;
+        return calculateLCI({ employees: this.data.employees }, awrs);
     }
 
     calculateInterventions(awrs, features) {
@@ -1503,8 +1494,9 @@ class PDFReportGenerator {
     generate() {
         try {
             const features = this.calculateMLFeatures();
-            const awrs = this.calculateAWRS(features);
-            const monteCarlo = this.runMonteCarlo(awrs);
+            const lciBase = this.calculateLCI(0);
+            const awrs = calculateAWRS(features, lciBase);
+            const monteCarlo = this.runMonteCarlo(awrs, features);
             const lci = this.calculateLCI(awrs);
 
             // 1. Core Identity

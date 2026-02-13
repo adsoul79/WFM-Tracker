@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
-import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, calculateInterventions, RISK_COLORS } from '../utils/aiRiskEngine';
+import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, calculateInterventions, calculateLCI, RISK_COLORS } from '../utils/aiRiskEngine';
 
 /**
  * useAIEngine Custom Hook
@@ -13,13 +13,17 @@ export const useAIEngine = () => {
         calculateMLFeatures({ employees, leaveRecords }),
         [employees, leaveRecords]);
 
+    const lci = useMemo(() =>
+        calculateLCI({ employees }, 0), // Base LCI
+        [employees]);
+
     const awrs = useMemo(() =>
-        calculateAWRS(features),
-        [features]);
+        calculateAWRS(features, lci),
+        [features, lci]);
 
     const monteCarlo = useMemo(() =>
-        runMonteCarlo(awrs),
-        [awrs]);
+        runMonteCarlo(awrs, features, leaveRecords, employees),
+        [awrs, features, leaveRecords, employees]);
 
     const interventions = useMemo(() =>
         calculateInterventions(awrs, features),
