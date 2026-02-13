@@ -747,13 +747,45 @@ const Reports = () => {
                     'Type': l.type,
                     'Start_Date': l.startDate,
                     'End_Date': l.endDate,
+                    'Duration': isHourly ? `${l.duration || 0}h` : '1 Day',
                     'Days': isHourly ? 0 : Number((calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time') * getDeductionValue(lType)).toFixed(2)),
                     'Status': l.status
                 };
             });
             const wsData = XLSX.utils.json_to_sheet(leaveDataRows);
 
-            // --- SHEET 2: Calculations (The Engine Room) ---
+            // --- SHEET 2: EmployeeSummary (Comprehensive Balance Sheet) ---
+            const empSummaryRows = employees.map(emp => {
+                // Calculate Status
+                const usage = emp.entitlement > 0 ? (emp.used / emp.entitlement) * 100 : 0;
+                let status = 'Healthy';
+                if (usage > 75) status = 'High Usage';
+                if (usage > 90) status = 'Critical';
+
+                // Calculate Personal Hours (YTD) - Scan ALL records
+                const personalHours = allLeaveRecords
+                    .filter(l => String(l.employeeId) === String(emp.id) && l.status === 'Approved')
+                    .reduce((sum, l) => {
+                        const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                        const isHourly = lType?.isHourly || String(l.type).toUpperCase().replace(/\s/g, '_') === 'PERSONAL_HOURS' || String(l.type).toUpperCase() === 'PERSONAL';
+                        return isHourly ? sum + (Number(l.duration) || 0) : sum;
+                    }, 0);
+
+                return {
+                    'Employee Name': emp.name,
+                    'ID': emp.id,
+                    'Department': emp.role || 'Staff',
+                    'Entitlement (Days)': emp.entitlement,
+                    'Days Used': Number((emp.used || 0).toFixed(2)),
+                    'Personal Hours Used': `${personalHours}h`,
+                    'Remaining Balance': Number(((emp.entitlement || 0) - (emp.used || 0)).toFixed(2)),
+                    'Utilization %': `${usage.toFixed(1)}%`,
+                    'Alert Status': status
+                };
+            });
+            const wsSummary = XLSX.utils.json_to_sheet(empSummaryRows);
+
+            // --- SHEET 3: Calculations (The Engine Room) ---
             const calculationsAOA = [
                 ['Reference', 'Value', 'Category', 'Count'],
                 ['Today', today.format('YYYY-MM-DD'), 'Total Employees', employees.length],
@@ -776,7 +808,7 @@ const Reports = () => {
 
             // Row 4: KPI Values (Formulas)
             wsDash['A4'] = { f: `SUMPRODUCT((LeaveData!$E$2:$E$1000<=Calculations!$B$2)*(LeaveData!$F$2:$F$1000>=Calculations!$B$2))` };
-            wsDash['C4'] = { f: `SUM(LeaveData!$G$2:$G$1000)` };
+            wsDash['C4'] = { f: `SUM(LeaveData!$H$2:$H$1000)` };
             wsDash['E4'] = { f: `ROUND(C4/Calculations!$D$2,1)` };
             wsDash['G4'] = { f: `TEXT(A4/Calculations!$D$2,"0%")` };
             wsDash['I4'] = { f: `SUMPRODUCT((COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000)>=5)*1/COUNTIF(LeaveData!$A$2:$A$1000,LeaveData!$A$2:$A$1000))` };
@@ -784,12 +816,12 @@ const Reports = () => {
             // --- Chart Data Ranges (Strategic Intelligence) ---
             // 1. Leave Type Distribution (B10:C16)
             const leaveTypesList = ['Annual', 'Sick', 'Parental', 'Unpaid', 'Bereavement', 'Training'];
-            const leaveTypeData = leaveTypesList.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$G$2:$G$1000)` }]);
+            const leaveTypeData = leaveTypesList.map(t => [t, { f: `SUMIF(LeaveData!$D$2:$D$1000,"${t}",LeaveData!$H$2:$H$1000)` }]);
             XLSX.utils.sheet_add_aoa(wsDash, [['TYPE', 'DAYS'], ...leaveTypeData], { origin: 'B10' });
 
             // 2. Department Distribution (E10:F16)
             const departments = ['Engineering', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations'];
-            const deptData = departments.map(d => [d, { f: `SUMIF(LeaveData!$C$2:$C$1000,"${d}",LeaveData!$G$2:$G$1000)` }]);
+            const deptData = departments.map(d => [d, { f: `SUMIF(LeaveData!$C$2:$C$1000,"${d}",LeaveData!$H$2:$H$1000)` }]);
             XLSX.utils.sheet_add_aoa(wsDash, [['DEPT', 'DAYS'], ...deptData], { origin: 'E10' });
 
             // 3. Risk Tier Distribution (K10:L13)
@@ -834,15 +866,19 @@ const Reports = () => {
 
             // --- Assemble Workbook ---
             XLSX.utils.book_append_sheet(workbook, wsDash, "Dashboard");
-            XLSX.utils.book_append_sheet(workbook, wsCalc, "Calculations");
+            XLSX.utils.book_append_sheet(workbook, wsSummary, "Employee_Summary");
             XLSX.utils.book_append_sheet(workbook, wsData, "LeaveData");
+            XLSX.utils.book_append_sheet(workbook, wsCalc, "Calculations");
 
             // Styling hints (Column widths)
             if (wsDash['!cols'] === undefined) wsDash['!cols'] = [];
             wsDash['!cols'] = [{ wch: 2 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 30 }];
 
+            if (wsSummary['!cols'] === undefined) wsSummary['!cols'] = [];
+            wsSummary['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }];
+
             if (wsData['!cols'] === undefined) wsData['!cols'] = [];
-            wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 12 }];
+            wsData['!cols'] = [{ wch: 25 }, { wch: 10 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 10 }, { wch: 12 }];
 
             XLSX.writeFile(workbook, `Tawasol_Workforce_Intelligence_Cockpit_v4_${today.format('YYYY_MM_DD')}.xlsx`);
             console.log('Excel Export successful.');
