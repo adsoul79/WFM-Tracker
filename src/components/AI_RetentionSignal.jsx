@@ -1,21 +1,22 @@
 import React, { useMemo } from 'react';
 import { Paper, Typography, Box, Tooltip } from '@mui/material';
-import { TrendingUp, Psychology, InfoOutlined } from '@mui/icons-material';
-import { useAppContext } from '../context/AppContext';
+import { TrendingUp, InfoOutlined } from '@mui/icons-material';
+import { useAIEngine } from '../hooks/useAIEngine';
 
 const AI_RetentionSignal = () => {
-    const { employees } = useAppContext();
+    const { features, riskColors } = useAIEngine();
 
     const signal = useMemo(() => {
-        const burnoutRisk = employees.filter(e => (e.used / e.entitlement) < 0.2).length;
-        const confidence = 100 - (burnoutRisk * 10);
+        // ML-driven confidence based on behavioral features: zero utilization and clustering frequencies
+        const burnoutRisk = (features.featA.zeroUtilization || 0) + (features.featA.clusteringFreq || 0);
+        const confidence = Math.max(60, Math.round(100 - (burnoutRisk * 25)));
 
         return {
-            confidence: Math.max(confidence, 60),
-            status: confidence > 85 ? 'Strong' : 'Stable',
-            color: '#7C3AED'
+            confidence,
+            status: confidence > 85 ? 'Optimized' : (confidence > 70 ? 'Stable' : 'Vulnerable'),
+            color: confidence > 85 ? '#16A34A' : (confidence > 70 ? '#4F46E5' : riskColors.critical)
         };
-    }, [employees]);
+    }, [features, riskColors]);
 
     return (
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
@@ -26,7 +27,7 @@ const AI_RetentionSignal = () => {
                         Retention Signal
                     </Typography>
                 </Box>
-                <Tooltip title="Analyzes leave behavior (under-utilization or sudden spikes) to predict turnover risk and potential burnout." arrow>
+                <Tooltip title="ML modeling based on leave shifts, entitlement clustering, and zero-utilization to predict enterprise retention health." arrow>
                     <InfoOutlined sx={{ fontSize: 16, color: '#94A3B8', cursor: 'help' }} />
                 </Tooltip>
             </Box>
@@ -40,9 +41,9 @@ const AI_RetentionSignal = () => {
                 <style>
                     {`
                         @keyframes pulse {
-                            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.7); }
-                            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(124, 58, 237, 0); }
-                            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
+                            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
+                            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(79, 70, 229, 0); }
+                            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
                         }
                     `}
                 </style>

@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { Paper, Typography, Box, Button, Chip, Divider, TextField, MenuItem } from '@mui/material';
-import { Psychology, TrendingUp, CalendarMonth, Assessment } from '@mui/icons-material';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { Paper, Typography, Box, Button, Chip, Divider, TextField, MenuItem, Tooltip, LinearProgress } from '@mui/material';
+import { Psychology, TrendingUp, CalendarMonth, Assessment, WarningAmber, Bolt } from '@mui/icons-material';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { useAppContext } from '../context/AppContext';
+import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
 
 const DecisionIntelligenceTool = () => {
     const { employees, leaveRecords, leaveTypes, getDeductionValue } = useAppContext();
+    const { interventions, riskColors } = useAIEngine();
     const [selectedEmployee, setSelectedEmployee] = useState('');
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
@@ -109,6 +111,38 @@ const DecisionIntelligenceTool = () => {
 
             <Divider sx={{ mb: 2 }} />
 
+            {/* AI Strategic Optimizer - NEW SECTION */}
+            <Box sx={{ mb: 3 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Bolt sx={{ fontSize: 16, color: '#F59E0B' }} /> AI Strategic Optimizer
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    {interventions.slice(0, 2).map((inv, idx) => (
+                        <Box key={idx} sx={{ p: 1.5, borderRadius: '8px', border: '1px solid #F1F5F9', bgcolor: 'white' }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 0.5 }}>
+                                <Typography variant="caption" sx={{ fontWeight: 900, color: '#1E293B' }}>{inv.label}</Typography>
+                                <Chip label={`${Math.round(inv.finalUrgency * 100)}% Urgency`} size="small" variant="outlined" sx={{ height: 16, fontSize: '0.6rem', fontWeight: 800 }} />
+                            </Box>
+                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mb: 1, fontSize: '0.7rem', lineHeight: 1.2 }}>
+                                {inv.detail}
+                            </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <LinearProgress
+                                    variant="determinate"
+                                    value={inv.reductionPotential}
+                                    sx={{ flex: 1, height: 4, borderRadius: 2, bgcolor: '#F1F5F9', '& .MuiLinearProgress-bar': { bgcolor: '#16A34A' } }}
+                                />
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#16A34A', fontSize: '0.65rem' }}>
+                                    -{Math.round(inv.reductionPotential)}% Risk
+                                </Typography>
+                            </Box>
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
+
+            <Divider sx={{ mb: 2 }} />
+
             {/* Leave Type Distribution (Current Month) */}
             <Box sx={{ mb: 3 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -148,7 +182,7 @@ const DecisionIntelligenceTool = () => {
                                     <Cell key={`cell-${index}`} fill={entry.color || '#CBD5E1'} />
                                 ))}
                             </Pie>
-                            <Tooltip />
+                            <RechartsTooltip />
                             <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ bottom: 0 }} />
                         </PieChart>
                     </ResponsiveContainer>

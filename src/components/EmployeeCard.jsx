@@ -1,12 +1,16 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent, Typography, Box, Button, Divider, Chip } from '@mui/material';
-import { } from '@mui/icons-material';
+import { Insights } from '@mui/icons-material';
 import { PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
+import { LinearProgress } from '@mui/material';
+import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit, onDelete, onHistory }) => {
     const { leaveTypes, getDeductionValue, utilizationGovernance } = useAppContext();
+    const { getEmployeeIRS } = useAIEngine();
+    const irs = useMemo(() => getEmployeeIRS(employee), [employee, leaveRecords]);
 
     const gov = useMemo(() => {
         return utilizationGovernance.find(g => String(g.employeeId) === String(employee.id)) || { label: 'Unknown', color: '#64748B', bg: '#F1F5F9' };
@@ -158,6 +162,30 @@ const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit,
                         <Typography variant="caption" color="textSecondary" sx={{ fontSize: '0.7rem' }}>TOTAL</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(employee.entitlement.toFixed(2))} Days</Typography>
                     </Box>
+                </Box>
+
+                {/* AI Individual Risk Score (IRS) */}
+                <Box sx={{ mb: 2, p: 1.5, borderRadius: '8px', bgcolor: '#F8FAFC', border: '1px solid #F1F5F9' }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <Insights sx={{ fontSize: 12, color: irs < 0.4 ? '#16A34A' : (irs < 0.7 ? '#F59E0B' : '#DC2626') }} /> AI RISK SCORE
+                        </Typography>
+                        <Typography variant="caption" sx={{ fontWeight: 900, color: irs < 0.4 ? '#16A34A' : (irs < 0.7 ? '#F59E0B' : '#DC2626') }}>
+                            {Math.round(irs * 100)}%
+                        </Typography>
+                    </Box>
+                    <LinearProgress
+                        variant="determinate"
+                        value={irs * 100}
+                        sx={{
+                            height: 4,
+                            borderRadius: 2,
+                            bgcolor: '#E5E7EB',
+                            '& .MuiLinearProgress-bar': {
+                                bgcolor: irs < 0.4 ? '#10B981' : (irs < 0.7 ? '#F59E0B' : '#EF4444')
+                            }
+                        }}
+                    />
                 </Box>
 
                 <Divider sx={{ my: 2 }} />

@@ -2,20 +2,23 @@ import React, { useMemo, useState } from 'react';
 import { Paper, Typography, Box, Tooltip, Drawer, List, ListItem, ListItemText, ListItemIcon, Button, Chip, Divider, IconButton } from '@mui/material';
 import { Hub, Insights, InfoOutlined, Warning, CheckCircle, Send, Close } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
+import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
 
 const AI_AnomalyNeuralLink = () => {
     const { leaveRecords, anomalies, markAnomalyReviewed, employees } = useAppContext();
+    const { monteCarlo, riskColors } = useAIEngine();
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     const linkStatus = useMemo(() => {
         const count = anomalies.length;
+        const level = monteCarlo.riskLevel;
         return {
             anomalies: count,
-            status: count > 0 ? 'Review Required' : 'Synchronized',
-            color: count > 0 ? '#DC2626' : '#64748B'
+            status: count > 0 ? 'Review Required' : (level === 'LOW' ? 'Synchronized' : 'Risk Detected'),
+            color: count > 0 ? '#DC2626' : (level === 'LOW' ? '#64748B' : riskColors[level.toLowerCase()])
         };
-    }, [anomalies]);
+    }, [anomalies, monteCarlo, riskColors]);
 
     const getEmployeeName = (id) => employees.find(e => String(e.id) === String(id))?.name || 'Unknown';
 

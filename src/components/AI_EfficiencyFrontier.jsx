@@ -1,21 +1,24 @@
 import React, { useMemo } from 'react';
 import { Paper, Typography, Box, Tooltip } from '@mui/material';
-import { Insights, BlurOn, InfoOutlined } from '@mui/icons-material';
-import { useAppContext } from '../context/AppContext';
+import { Insights, InfoOutlined } from '@mui/icons-material';
+import { useAIEngine } from '../hooks/useAIEngine';
 
 const AI_EfficiencyFrontier = () => {
-    const { employees, leaveRecords } = useAppContext();
+    const { features, riskColors } = useAIEngine();
 
     const efficiency = useMemo(() => {
-        const totalLeaves = leaveRecords.length;
-        const workforceHealth = employees.filter(e => e.status === 'Active').length / (employees.length || 1);
-        const score = Math.round((workforceHealth * 80) + (Math.min(totalLeaves, 20)));
+        // Use Operational Indicators (Feature Set C) to model density
+        const operationalRisk = features.featC.peakAbsence || 0;
+        const burnRate = features.featC.burnRateAccel || 0;
+
+        // Efficiency score: balance between throughput and risk
+        const score = Math.round(100 - (operationalRisk * 40) - (burnRate * 30));
 
         return {
-            score: Math.min(score, 100),
-            color: '#1E293B'
+            score: Math.max(0, Math.min(score, 100)),
+            color: score < 40 ? riskColors.critical : (score < 70 ? riskColors.high : '#1E293B')
         };
-    }, [employees, leaveRecords]);
+    }, [features, riskColors]);
 
     return (
         <Paper sx={{ p: 2, borderRadius: '12px', height: '100%', border: '1px solid #F1F5F9', boxShadow: 'none' }}>
@@ -26,7 +29,7 @@ const AI_EfficiencyFrontier = () => {
                         Efficiency Frontier
                     </Typography>
                 </Box>
-                <Tooltip title="Identifies the operational density of the workforce. Higher density suggests higher productivity but increased pressure." arrow>
+                <Tooltip title="Identifies operational density and workforce throughput. ML analysis balances leave burnout against organizational velocity." arrow>
                     <InfoOutlined sx={{ fontSize: 16, color: '#94A3B8', cursor: 'help' }} />
                 </Tooltip>
             </Box>
@@ -39,7 +42,7 @@ const AI_EfficiencyFrontier = () => {
                             width: 8,
                             height: 8,
                             borderRadius: '2px',
-                            bgcolor: i < (efficiency.score / 4) ? efficiency.color : '#F1F5F9'
+                            bgcolor: i < (efficiency.score / 4) ? (i > 18 ? '#16A34A' : efficiency.color) : '#F1F5F9'
                         }}
                     />
                 ))}
@@ -49,7 +52,7 @@ const AI_EfficiencyFrontier = () => {
                 Operational Density: <span style={{ fontWeight: 700, color: '#1E293B' }}>{efficiency.score}%</span>
             </Typography>
             <Typography variant="caption" sx={{ color: '#94A3B8', display: 'block' }}>
-                Optimizing leave throughput vs output.
+                Throughput optimization active.
             </Typography>
         </Paper>
     );

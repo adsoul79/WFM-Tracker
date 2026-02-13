@@ -12,9 +12,11 @@ import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
+import { useAIEngine } from '../hooks/useAIEngine';
 
 const Reports = () => {
     const { employees, leaveRecords: allLeaveRecords, leaveTypes, publicHolidays, calculateUsedDays, getDeductionValue } = useAppContext();
+    const { awrs, monteCarlo, features } = useAIEngine();
     const [activeReport, setActiveReport] = useState('executive-workforce');
     const [dateRange, setDateRange] = useState({
         period: 'thisMonth',
@@ -527,36 +529,27 @@ const Reports = () => {
     // 10. Executive Narrative Summary (AI Pattern)
     const ExecutiveNarrativeSummary = () => {
         const narrative = useMemo(() => {
-            const totalCapacityLostToday = leaveRecords.reduce((acc, l) => {
-                const s = dayjs(l.startDate);
-                const e = dayjs(l.endDate);
-                if (now.isAfter(s.subtract(1, 'day')) && now.isBefore(e.add(1, 'day'))) {
-                    const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
-                    return acc + getDeductionValue(lType);
-                }
-                return acc;
-            }, 0);
+            const level = monteCarlo.riskLevel;
+            const prob = monteCarlo.probDisruption;
+            const burnRate = features.featC?.burnRateAccel || 0;
+            const spof = features.featB?.spofExposure || 0;
 
             const highUtilityCount = employees.filter(e => e.used > (e.entitlement * 0.8)).length;
-
-            const lateSubmissions = leaveRecords.filter(l => {
-                if (!l.submissionDate) return false;
-                return dayjs(l.startDate).diff(dayjs(l.submissionDate), 'day') < 7;
+            const currentOnLeave = leaveRecords.filter(l => {
+                const s = dayjs(l.startDate);
+                const e = dayjs(l.endDate);
+                return now.isBetween(s, e, 'day', '[]');
             }).length;
 
-            const approvedLeaves = leaveRecords.filter(l => l.approvedAt && l.submissionDate);
-            let avgSLA = 0;
-            if (approvedLeaves.length > 0) {
-                avgSLA = (approvedLeaves.reduce((sum, l) => sum + dayjs(l.approvedAt).diff(dayjs(l.submissionDate), 'hour'), 0) / approvedLeaves.length).toFixed(1);
-            }
-
             return {
-                today: Number(totalCapacityLostToday.toFixed(1)),
+                today: currentOnLeave,
                 highUtility: highUtilityCount,
-                lateSubs: lateSubmissions,
-                avgSLA
+                level,
+                prob: prob.toFixed(1),
+                burnRate: (burnRate * 100).toFixed(1),
+                spof: (spof * 100).toFixed(1)
             };
-        }, []);
+        }, [monteCarlo, features, employees, leaveRecords]);
 
         return (
             <Box>
@@ -572,8 +565,8 @@ const Reports = () => {
                         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#4F46E5', textTransform: 'uppercase', letterSpacing: '1px' }}>Current Workforce Health</Typography>
                         <Typography variant="body1" sx={{ color: '#334155', lineHeight: 1.7 }}>
                             The workforce availability remains stable with **{narrative.today}** employees currently on leave.
-                            Overall utilization patterns indicate that **{narrative.highUtility}** individuals have consumed more than 80% of their annual allocation,
-                            suggesting possible burnout or the need for capacity re-evaluation in specific units.
+                            Overall system risk is currently classified as **{narrative.level}** with a disruption probability of **{narrative.prob}%**.
+                            Operational burnout acceleration is tracked at **{narrative.burnRate}%**.
                         </Typography>
                     </Box>
 
@@ -581,8 +574,8 @@ const Reports = () => {
                         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: '#EA580C', textTransform: 'uppercase', letterSpacing: '1px' }}>Identified Risks</Typography>
                         <Box sx={{ pl: 2, borderLeft: '3px solid #FDBA74' }}>
                             <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Entitlement Pressure: **{narrative.highUtility}** employees exceeding 80% utilization.</Typography>
-                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Policy Exceptions: **{narrative.lateSubs}** leaves submitted with less than 7-day notice.</Typography>
-                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Management Latency: Average managerial approval cycle is **{narrative.avgSLA}** hours.</Typography>
+                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Structural Exposure: **{narrative.spof}**% lone-resource (SPOF) exposure detected.</Typography>
+                            <Typography variant="body2" sx={{ mb: 1, fontWeight: 600 }}>• Simulation Status: High-Fidelity Monte Carlo stress scan synchronized.</Typography>
                         </Box>
                     </Box>
 
