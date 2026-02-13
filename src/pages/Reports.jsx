@@ -10,9 +10,12 @@ import {
 } from '@mui/icons-material';
 import { useAppContext } from '../context/AppContext';
 import dayjs from 'dayjs';
+import isBetween from 'dayjs/plugin/isBetween';
 import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
 import { useAIEngine } from '../hooks/useAIEngine';
+
+dayjs.extend(isBetween);
 
 const Reports = () => {
     const { employees, leaveRecords: allLeaveRecords, leaveTypes, publicHolidays, calculateUsedDays, getDeductionValue } = useAppContext();

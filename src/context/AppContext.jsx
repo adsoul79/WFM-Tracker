@@ -2,10 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import dayjs from 'dayjs';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
+import isBetween from 'dayjs/plugin/isBetween';
+import dayOfYear from 'dayjs/plugin/dayOfYear';
 import minMax from 'dayjs/plugin/minMax';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
+dayjs.extend(isBetween);
+dayjs.extend(dayOfYear);
 dayjs.extend(minMax);
 
 const AppContext = createContext();
