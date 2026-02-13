@@ -207,30 +207,87 @@ class PDFReportGenerator {
     }
 
     // Helper: Line Chart
+    // Helper: Line Chart
     drawLineChart(x, y, width, height, data, color) {
-        this.doc.setDrawColor(...this.colors.border);
-        this.doc.setLineWidth(0.2);
-        this.doc.rect(x, y, width, height);
+        // Chart Dimensions & Padding
+        const padding = { top: 10, right: 10, bottom: 20, left: 25 };
+        const chartX = x + padding.left;
+        const chartY = y + padding.top;
+        const chartW = width - padding.left - padding.right;
+        const chartH = height - padding.top - padding.bottom;
+
+        // Draw Background
+        this.doc.setFillColor(255, 255, 255);
+        this.doc.rect(x, y, width, height, 'F');
+
+        // Draw Axes
+        this.doc.setDrawColor(200, 200, 200);
+        this.doc.setLineWidth(0.5);
+        this.doc.line(chartX, chartY + chartH, chartX + chartW, chartY + chartH); // X-Axis
+        this.doc.line(chartX, chartY, chartX, chartY + chartH); // Y-Axis
 
         if (data.length < 2) {
             this.setFont(8, 'italic');
-            this.doc.text("Insufficient data for trend visualization", x + width / 2 - 20, y + height / 2);
+            this.doc.setTextColor(150, 150, 150);
+            this.doc.text("Insufficient data for trend visualization", x + width / 2, y + height / 2, { align: 'center' });
             return;
         }
 
-        const maxVal = Math.max(...data.map(d => d.value), 1);
-        const stepX = width / (data.length - 1);
+        const maxVal = Math.ceil(Math.max(...data.map(d => d.value), 1) * 1.2); // +20% buffer
 
-        this.doc.setDrawColor(...color);
-        this.doc.setLineWidth(1);
+        // Draw Y-Axis Grid & Labels
+        this.setFont(7, 'normal');
+        this.doc.setTextColor(100, 100, 100);
+        const steps = 5;
+        for (let i = 0; i <= steps; i++) {
+            const val = Math.round((maxVal / steps) * i);
+            const yPos = chartY + chartH - ((val / maxVal) * chartH);
 
-        for (let i = 0; i < data.length - 1; i++) {
-            const x1 = x + i * stepX;
-            const y1 = y + height - (data[i].value / maxVal) * (height - 10) - 5;
-            const x2 = x + (i + 1) * stepX;
-            const y2 = y + height - (data[i + 1].value / maxVal) * (height - 10) - 5;
-            this.doc.line(x1, y1, x2, y2);
+            // Grid line
+            if (i > 0) {
+                this.doc.setDrawColor(240, 240, 240);
+                this.doc.setLineWidth(0.2);
+                this.doc.line(chartX, yPos, chartX + chartW, yPos);
+            }
+
+            // Label
+            this.doc.text(String(val), chartX - 2, yPos + 2.5, { align: 'right' });
         }
+
+        // Draw X-Axis Labels & Data Points
+        const stepX = chartW / (data.length - 1);
+        this.doc.setDrawColor(...color);
+        this.doc.setLineWidth(1.5);
+
+        let prevX = 0, prevY = 0;
+
+        data.forEach((d, i) => {
+            const px = chartX + (i * stepX);
+            const py = chartY + chartH - ((d.value / maxVal) * chartH);
+
+            // Draw Line Segment
+            if (i > 0) {
+                this.doc.line(prevX, prevY, px, py);
+            }
+
+            // Draw X-Axis Label
+            this.doc.setTextColor(80, 80, 80);
+            this.doc.text(d.month || d.label || '', px, chartY + chartH + 10, { align: 'center' });
+
+            prevX = px;
+            prevY = py;
+        });
+
+        // Draw Data Points (on top of lines)
+        data.forEach((d, i) => {
+            const px = chartX + (i * stepX);
+            const py = chartY + chartH - ((d.value / maxVal) * chartH);
+
+            this.doc.setFillColor(255, 255, 255);
+            this.doc.setDrawColor(...color);
+            this.doc.setLineWidth(1);
+            this.doc.circle(px, py, 2, 'FD'); // Fill and Draw
+        });
     }
 
     // COVER PAGE - REBUILT FOR 'WOW'
