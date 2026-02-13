@@ -775,7 +775,6 @@ class PDFReportGenerator {
 
             // Stats row
             const usagePercent = (employee.used / employee.entitlement) * 100;
-            const balance = employee.entitlement - employee.used;
 
             this.drawGauge(this.margin, this.currentY, 15, usagePercent, 'Usage Rate', this.colors.accent);
 
@@ -785,9 +784,23 @@ class PDFReportGenerator {
 
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.textSecondary);
+
+            // Calculate Personal Hours separately
+            const personalHoursLeaves = employeeLeaves.filter(l => {
+                const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+                const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+                return normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!typeObj?.isHourly;
+            });
+            const totalPersonalHours = personalHoursLeaves.reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
+
+            // Calculate days used (excluding Personal Hours from the count)
+            const daysUsed = employee.used; // This already excludes Personal Hours if properly configured
+            const balance = employee.entitlement - daysUsed;
+
             const metrics = [
                 ['Total Entitlement:', `${employee.entitlement} Days`],
-                ['Leaves Utilized:', `${employee.used} Days`],
+                ['Leaves Utilized:', `${daysUsed} Days`],
+                ['Personal Hours Utilized:', `${totalPersonalHours}h`],
                 ['Remaining Balance:', `${balance} Days`],
                 ['Status:', employee.status || 'Active']
             ];
@@ -803,7 +816,7 @@ class PDFReportGenerator {
                 metY += 6;
             });
 
-            this.currentY += 45;
+            this.currentY += 51;
 
             // Trend Section
             this.addTitle('Utilization Trend', 'Past 6 months activity');
