@@ -36,6 +36,7 @@ class PDFReportGenerator {
             textSecondary: [100, 116, 139], // Slate 500
             border: [226, 232, 240],    // Slate 200
             surface: [248, 250, 252],   // Slate 50
+            cardBg: [248, 250, 252],    // Added for card backgrounds
             white: [255, 255, 255]
         };
     }
