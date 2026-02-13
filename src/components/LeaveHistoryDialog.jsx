@@ -9,7 +9,9 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
 
     if (!employee) return null;
 
-    const employeeLeaves = leaveRecords.filter(l => String(l.employeeId) === String(employee.id));
+    const employeeLeaves = leaveRecords
+        .filter(l => String(l.employeeId) === String(employee.id))
+        .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>

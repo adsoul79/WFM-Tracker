@@ -1066,7 +1066,10 @@ class PDFReportGenerator {
             const periodUsed = employeeLeaves.reduce((sum, l) => {
                 const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
                 const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
-                if (typeObj?.isHourly || normalized === 'PERSONAL') return sum;
+
+                // Only count toward "Used" if it's deductible and not hourly
+                if (!typeObj || !typeObj.isDeductible || typeObj.isHourly || normalized === 'PERSONAL' || normalized === 'PERSONAL_HOURS') return sum;
+
                 const multiplier = this.getDeductionValue(typeObj);
                 const rawDays = this.calculateUsedDays(l.startDate, l.endDate, employee.type);
                 return sum + (rawDays * multiplier);
@@ -1094,7 +1097,7 @@ class PDFReportGenerator {
 
             // Title
             this.setFont(18, 'bold');
-            this.doc.text('Leave Intelligence', this.margin + 20, 20);
+            this.doc.text('Leave Intelligence Employee', this.margin + 20, 20);
             this.setFont(10, 'normal');
             this.doc.setTextColor(200, 200, 255);
             const periodLabel = type === 'MONTHLY'
@@ -1106,9 +1109,6 @@ class PDFReportGenerator {
             this.doc.setTextColor(255, 255, 255);
             this.setFont(14, 'bold');
             this.doc.text(employee.name, this.pageWidth - this.margin, 20, { align: 'right' });
-            this.setFont(10, 'normal');
-            const roleLabel = (employee.role === 'Employee' || !employee.role) ? 'Staff Member' : employee.role;
-            this.doc.text(roleLabel, this.pageWidth - this.margin, 28, { align: 'right' });
 
             this.currentY = 55;
 
@@ -1229,7 +1229,7 @@ class PDFReportGenerator {
             this.setFont(9, 'normal');
             let altRow = false;
 
-            employeeLeaves.sort((a, b) => dayjs(b.startDate).valueOf() - dayjs(a.startDate).valueOf()).forEach(leave => {
+            employeeLeaves.sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf()).forEach(leave => {
                 if (this.currentY > this.pageHeight - 60) {
                     this.newPage();
                     this.currentY = 20;
