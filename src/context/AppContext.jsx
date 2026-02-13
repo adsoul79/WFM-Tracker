@@ -606,13 +606,28 @@ export const AppProvider = ({ children }) => {
         return count;
     };
 
-    const checkLeaveOverlap = (employeeId, startDate, endDate) => {
+    const checkLeaveOverlap = (employeeId, startDate, endDate, currentLeaveType = null) => {
         if (!Array.isArray(leaveRecords)) return false;
         const start = dayjs(startDate);
         const end = dayjs(endDate);
         if (!start.isValid() || !end.isValid()) return false;
+
+        // Check if the current leave being added is hourly
+        const normalized = String(currentLeaveType || '').toUpperCase().replace(/\s/g, '_');
+        const currentTypeObj = (leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
+        const isCurrentHourly = normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!currentTypeObj?.isHourly;
+
         return leaveRecords.some(l => {
             if (String(l.employeeId) !== String(employeeId)) return false;
+
+            // Check if the existing leave is hourly
+            const existingNormalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
+            const existingTypeObj = (leaveTypes || []).find(t => String(t.code).toUpperCase() === existingNormalized);
+            const isExistingHourly = existingNormalized === 'PERSONAL_HOURS' || existingNormalized === 'PERSONAL' || !!existingTypeObj?.isHourly;
+
+            // If both are hourly, don't check for overlap (daily limit is checked separately)
+            if (isCurrentHourly && isExistingHourly) return false;
+
             const lStart = dayjs(l.startDate);
             const lEnd = dayjs(l.endDate);
             if (!lStart.isValid() || !lEnd.isValid()) return false;

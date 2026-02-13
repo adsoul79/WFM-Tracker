@@ -124,7 +124,7 @@ const Dashboard = () => {
     };
 
     const handleAddLeave = async () => {
-        if (checkLeaveOverlap(selectedEmp.id, newLeave.startDate, newLeave.endDate)) {
+        if (checkLeaveOverlap(selectedEmp.id, newLeave.startDate, newLeave.endDate, newLeave.type)) {
             alert('This employee already has leave booked for this period. Please choose different dates.');
             return;
         }
