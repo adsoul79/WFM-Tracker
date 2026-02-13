@@ -542,7 +542,7 @@ const Dashboard = () => {
                                     label="Month"
                                     onChange={(e) => setReportSettings({ ...reportSettings, month: e.target.value })}
                                 >
-                                    {dayjs.months().map((m, i) => (
+                                    {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => (
                                         <MenuItem key={m} value={i}>{m}</MenuItem>
                                     ))}
                                 </Select>
