@@ -14,8 +14,8 @@ dayjs.extend(isSameOrBefore);
  */
 
 export const RISK_WEIGHTS = {
-    behavioral: 0.35,
-    structural: 0.40,
+    behavioral: 0.30,
+    structural: 0.45,
     operational: 0.25
 };
 

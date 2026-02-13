@@ -452,7 +452,7 @@ class PDFReportGenerator {
         const stats = [
             { label: 'Classification', value: this.getRiskClassification(awrs), color: this.getRiskColor(awrs) },
             { label: 'Monte Carlo Stress Prob.', value: `${monteCarlo.probDisruption.toFixed(1)}%`, color: this.colors.accent },
-            { label: 'Leave Compression (LCI)', value: lci.toFixed(1), color: this.colors.primary }
+            { label: 'Leave Compression (LCI)', value: lci.toFixed(1), color: this.getRiskColor(lci / 2) } // Aligned with LCI severity
         ];
 
         stats.forEach(s => {
@@ -571,7 +571,10 @@ class PDFReportGenerator {
                 if (!dayData) continue;
 
                 const color = dayData.percentage > 30 ? this.colors.danger : (dayData.percentage > 15 ? this.colors.warning : this.colors.success);
-                this.doc.setFillColor(...color.map(c => Math.min(255, c + 220)));
+                // Amplified Intensity: Reduced lightening factor from 220 to 180/140
+                const isLateYear = mIdx >= 6; // Q3 & Q4
+                const lighteningFactor = isLateYear ? 140 : 180;
+                this.doc.setFillColor(...color.map(c => Math.min(255, c + (255 - c) * (lighteningFactor / 255))));
                 this.doc.rect(this.margin + (d - 1) * cellSize, gridY, cellSize - 0.5, rowHeight - 0.5, 'F');
 
                 if (dayData.percentage > 20) {
@@ -1432,7 +1435,7 @@ class PDFReportGenerator {
         this.addTitle('SECTION 7: ANNUAL LEAVE COMPRESSION INDEX (ML-ADJUSTED)', 'Predictive probability of forced stagger intervention');
 
         const centerX = this.pageWidth / 2;
-        this.drawGauge(centerX - 25, this.currentY, 25, Math.min(100, lci * 10), 'Leave Compression Index (LCI)', this.getRiskColor(awrs));
+        this.drawGauge(centerX - 25, this.currentY, 25, Math.min(100, lci * 10), 'Leave Compression Index (LCI)', this.getRiskColor(lci / 2));
         this.currentY += 60;
 
         this.doc.setFillColor(...this.colors.surface);
