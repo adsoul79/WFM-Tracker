@@ -124,12 +124,7 @@ const Dashboard = () => {
     };
 
     const handleAddLeave = async () => {
-        if (checkLeaveOverlap(selectedEmp.id, newLeave.startDate, newLeave.endDate, newLeave.type)) {
-            alert('This employee already has leave booked for this period. Please choose different dates.');
-            return;
-        }
-
-        // Universal Hourly Check Logic
+        // Universal Hourly Check Logic - Check this FIRST
         const checkIsHourly = (type) => {
             const normalized = String(type || '').toUpperCase().replace(/\s/g, '_');
             const typeObj = (leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
@@ -137,6 +132,13 @@ const Dashboard = () => {
         };
 
         const isPersonalHours = checkIsHourly(newLeave.type);
+
+        // Skip overlap check for Personal Hours (they can have multiple entries per day)
+        if (!isPersonalHours && checkLeaveOverlap(selectedEmp.id, newLeave.startDate, newLeave.endDate, newLeave.type)) {
+            alert('This employee already has leave booked for this period. Please choose different dates.');
+            return;
+        }
+
         if (isPersonalHours) {
             const duration = parseFloat(newLeave.duration);
             if (isNaN(duration) || duration <= 0) {
