@@ -1020,7 +1020,7 @@ class PDFReportGenerator {
             this.doc.text('TW', this.margin - 4, 22);
 
             // Title
-            this.setFont(24, 'bold');
+            this.setFont(18, 'bold');
             this.doc.text('Employee Leave Intelligence', this.margin + 20, 20);
             this.setFont(10, 'normal');
             this.doc.setTextColor(200, 200, 255);
@@ -1031,7 +1031,7 @@ class PDFReportGenerator {
             this.setFont(14, 'bold');
             this.doc.text(employee.name, this.pageWidth - this.margin, 20, { align: 'right' });
             this.setFont(10, 'normal');
-            this.doc.text(`${employee.role || 'Staff'} | ID: ${employee.id}`, this.pageWidth - this.margin, 28, { align: 'right' });
+            this.doc.text(`${employee.role || 'Staff'}`, this.pageWidth - this.margin, 28, { align: 'right' });
 
             this.currentY = 55;
 
@@ -1125,7 +1125,7 @@ class PDFReportGenerator {
                 this.doc.text(h, curX, this.currentY + 5);
                 curX += colWidths[i];
             });
-            this.currentY += 10;
+            this.currentY += 15; // Increased spacing to prevent overlap with first row
 
             // Rows
             this.setFont(9, 'normal');
@@ -1189,7 +1189,9 @@ class PDFReportGenerator {
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
             const recText = `Usage pattern is ${riskLevel === 'Low' ? 'balanced' : 'accelerated'}. No immediate burnout indicators detected. Recommendation: ${riskLevel === 'Low' ? 'Encourage planned breaks in Q4.' : 'Discuss leave plan redistribution.'}`;
-            this.doc.text(recText, this.margin + 5, this.currentY + 16);
+            // Correctly wrap text to fit within the snapshot box
+            const splitRecText = this.doc.splitTextToSize(recText, this.contentWidth - 10);
+            this.doc.text(splitRecText, this.margin + 5, this.currentY + 16);
 
             this.addFooter();
             const fileName = `Leave_Intelligence_${employee.name.replace(/\s+/g, '_')}_${dayjs().format('YYYY-MM-DD')}.pdf`;

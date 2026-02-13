@@ -766,16 +766,17 @@ const Reports = () => {
             // Re-map to ensure column order and correct formulas
             const finalMassterRows = masterRows.map((r, i) => {
                 const rowNum = i + 2;
+                const original = sortedRecords[i];
                 return {
-                    'Employee Name': r['Employee Name'], // A
-                    'Leave Type': r['Leave Type'],       // B
-                    'Leave Start Date': r['Leave Start Date'], // C
-                    'Leave End Date': r['Leave End Date'],     // D
-                    'Month': dayjs(r['Leave Start Date'], 'DD-MM-YYYY').format('MMMM'), // E
-                    'Year': dayjs(r['Leave Start Date'], 'DD-MM-YYYY').year(),          // F
+                    'Employee Name': r['Employee Name'],
+                    'Leave Type': r['Leave Type'],
+                    'Leave Start Date': r['Leave Start Date'],
+                    'Leave End Date': r['Leave End Date'],
+                    'Month': dayjs(original.startDate).format('MMMM'), // Robust: use original date object
+                    'Year': dayjs(original.startDate).year(),          // Robust: use original date object
                     'Entitlement': 30, // G (Placeholder, ideally from emp)
-                    'Total Leave Days': r['Total Leave Days'],   // H
-                    'Personal Hours Taken': r['Personal Hours Taken'], // I
+                    'Total Leave Days': r['Total Leave Days'],
+                    'Personal Hours Taken': r['Personal Hours Taken'],
                     // Formulas using A, E, F, I
                     'Running Leave Days': { f: `SUMIF($A$2:A${rowNum},A${rowNum},$H$2:H${rowNum})` }, // J
                     'Remaining Leave Balance': { f: `G${rowNum}-J${rowNum}` }, // K
