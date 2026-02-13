@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import dayjs from 'dayjs';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, RISK_WEIGHTS, RISK_COLORS } from '../utils/aiRiskEngine';
+import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, calculateLCI, RISK_WEIGHTS, RISK_COLORS } from '../utils/aiRiskEngine';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
