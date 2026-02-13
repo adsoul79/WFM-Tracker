@@ -863,11 +863,14 @@ class PDFReportGenerator {
                 }
 
                 const status = dayjs(leave.startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
-                const leaveType = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === String(leave.type).toUpperCase());
+
+                // Normalized Lookup
+                const normalizedLeaveType = String(leave.type || '').toUpperCase().replace(/\s/g, '_');
+                const leaveType = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalizedLeaveType);
                 const multiplier = this.getDeductionValue(leaveType);
                 const rawDays = this.calculateUsedDays(leave.startDate, leave.endDate, employee.type);
                 const actualDays = Number((rawDays * multiplier).toFixed(2));
-                const isPersonalHours = leaveType?.isHourly || String(leave.type).toUpperCase() === 'PERSONAL_HOURS';
+                const isPersonalHours = leaveType?.isHourly || normalizedLeaveType === 'PERSONAL_HOURS' || normalizedLeaveType === 'PERSONAL';
 
                 curX = this.margin;
                 this.doc.setTextColor(...this.colors.text);
