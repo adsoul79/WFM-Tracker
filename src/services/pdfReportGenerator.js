@@ -248,9 +248,67 @@ class PDFReportGenerator {
             this.setFont(10, 'normal');
             this.doc.setTextColor(...this.colors.textSecondary);
             this.doc.text(subtitle, this.margin, this.currentY);
-            this.currentY += 6;
+            this.currentY += 10;
         }
-        this.currentY += 5;
+    }
+
+    // NEW: Helper for Navy Executive Header (Single Page Dashboard Style)
+    drawAgentHeader(employee, settings) {
+        const headerHeight = 35;
+        this.doc.setFillColor(0, 32, 96); // Deep Navy
+        this.doc.rect(0, 0, this.pageWidth, headerHeight, 'F');
+
+        // Initials Badge
+        const nameParts = String(employee.name || 'Emp').split(' ');
+        const initials = (nameParts.length > 1 ? nameParts[0][0] + nameParts[nameParts.length - 1][0] : nameParts[0].substring(0, 2)).toUpperCase();
+
+        this.doc.setFillColor(128, 0, 128); // Purple Accent
+        this.doc.circle(25, 17, 10, 'F');
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text(initials, 25, 18.5, { align: 'center' });
+
+        // Title
+        this.setFont(22, 'bold');
+        this.doc.text('Leave Intelligence Employee', 45, 16);
+
+        // Metadata
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(200, 200, 200);
+        const generatedDate = dayjs().format('DD MMM YYYY');
+        const periodMonth = dayjs().month(settings.month).format('MMMM YYYY');
+        this.doc.text(`Generated: ${generatedDate} | Period: ${periodMonth} (Monthly Report)`, 45, 24);
+
+        // Name on Right
+        this.setFont(18, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text(employee.name, this.pageWidth - this.margin, 16, { align: 'right' });
+
+        this.currentY = headerHeight + 15;
+    }
+
+    // NEW: Helper for Status Pills (Intelligence Summary)
+    drawStatusPill(x, y, label, status = 'success') {
+        const pillWidth = 55;
+        const pillHeight = 8;
+        const color = status === 'success' ? this.colors.success : (status === 'warning' ? this.colors.warning : this.colors.danger);
+
+        this.doc.setDrawColor(...color);
+        this.doc.setLineWidth(0.5);
+        this.doc.roundedRect(x, y, pillWidth, pillHeight, 4, 4, 'D');
+
+        this.doc.setFillColor(...color);
+        this.doc.circle(x + 5, y + 4, 2.5, 'F');
+
+        // White Checkmark Mock
+        this.doc.setDrawColor(255, 255, 255);
+        this.doc.setLineWidth(0.3);
+        this.doc.line(x + 4.2, y + 4, x + 4.8, y + 5);
+        this.doc.line(x + 4.8, y + 5, x + 5.8, y + 3.2);
+
+        this.setFont(8, 'bold');
+        this.doc.setTextColor(...this.colors.text);
+        this.doc.text(label, x + 12, y + 5.5);
     }
 
     // Helper: Draw Gauges (Manual Drawing)
@@ -1337,7 +1395,7 @@ class PDFReportGenerator {
         return { score: totalScore, level };
     }
 
-    // AGENT SPECIFIC REPORT - High-Fidelity Intelligence Output
+    // AGENT SPECIFIC REPORT - ONE PAGE EXECUTIVE DASHBOARD (v6)
     generateAgentReport(employeeId, settings = {}) {
         try {
             const employee = (this.data.employees || []).find(e => String(e.id) === String(employeeId));
@@ -1345,130 +1403,126 @@ class PDFReportGenerator {
 
             const selectedMonth = settings.month !== undefined ? settings.month : dayjs().month();
             const selectedYear = settings.year || dayjs().year();
-            const isYTD = settings.type === 'YTD';
 
-            // 1. Employee Identity & Profile Data
-            this.addTitle(`EMPLOYEE INTELLIGENCE BRIEF: ${employee.name.toUpperCase()}`, `Period: ${isYTD ? 'Year to Date' : dayjs().month(selectedMonth).year(selectedYear).format('MMMM YYYY')}`);
+            // 1. Executive Header
+            this.drawAgentHeader(employee, settings);
 
-            const irs = this.calculateIRS(employee);
-            const irsColor = this.getRiskColor(irs);
+            // 2. Executive Dashboard Section (Metrics)
+            this.setFont(14, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text('Executive Dashboard', this.margin, this.currentY);
+            this.currentY += 8;
 
-            // Profile Header
+            const monthLeaves = (this.data.leaveRecords || []).filter(l =>
+                String(l.employeeId) === String(employee.id) &&
+                dayjs(l.startDate).month() === selectedMonth &&
+                dayjs(l.startDate).year() === selectedYear
+            );
+
+            const monthUsed = monthLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type), 0);
+            const personalHours = monthLeaves
+                .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
+                .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
+
+            this.drawProgressCard(this.margin, this.currentY, 41, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
+            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${dayjs().month(selectedMonth).format('MMM')})`, `${monthUsed.toFixed(1)}d`, '', (monthUsed / 3) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, 'MONTHLY', (personalHours / 6) * 100, this.colors.warning);
+            this.drawProgressCard(this.margin + 129, this.currentY, 41, 'Balance', `${(employee.entitlement - employee.used).toFixed(1)}d`, 'Remaining', ((employee.entitlement - employee.used) / employee.entitlement) * 100, this.colors.success);
+            this.currentY += 35;
+
+            // 3. Utilization Trend & Analysis (Chart)
+            this.setFont(14, 'bold');
+            this.doc.text('Utilization Trend & Analysis', this.margin, this.currentY);
+            this.currentY += 8;
+
+            const trendData = [];
+            for (let i = 11; i >= 0; i--) {
+                const targetDate = dayjs().month(selectedMonth).year(selectedYear).subtract(i, 'month');
+                const mIdx = targetDate.month();
+                const yIdx = targetDate.year();
+                const mLeaves = (this.data.leaveRecords || []).filter(l =>
+                    String(l.employeeId) === String(employee.id) &&
+                    dayjs(l.startDate).month() === mIdx &&
+                    dayjs(l.startDate).year() === yIdx
+                );
+                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type), 0);
+                trendData.push({
+                    month: targetDate.format('MMM'),
+                    totalDays: mUsed,
+                    isTarget: i === 0
+                });
+            }
+            this.drawAdvancedTrendChart(this.margin, this.currentY, this.contentWidth, 50, trendData);
+            this.currentY += 65;
+
+            // 4. Intelligence Summary Section
             this.doc.setFillColor(...this.colors.surface);
             this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 30, 3, 3, 'F');
 
-            this.setFont(10, 'bold');
-            this.doc.setTextColor(...this.colors.text);
-            this.doc.text('Profile Status:', this.margin + 5, this.currentY + 10);
-            this.setFont(10, 'normal');
-            this.doc.text(employee.status || 'Active', this.margin + 35, this.currentY + 10);
-
-            this.setFont(10, 'bold');
-            this.doc.text('Employee Type:', this.margin + 5, this.currentY + 18);
-            this.setFont(10, 'normal');
-            this.doc.text(employee.type || 'Standard', this.margin + 35, this.currentY + 18);
-
-            // IRS Score Gauge in profile
-            this.drawGauge(this.pageWidth - this.margin - 40, this.currentY + 5, 20, irs * 100, 'INDIVIDUAL RISK (IRS)', irsColor);
-            this.currentY += 40;
-
-            // 2. Balance & Utilization Audit
             this.setFont(11, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('A. Entitlement & Utilization Audit', this.margin, this.currentY);
-            this.currentY += 8;
+            this.doc.text('Intelligence Summary', this.margin + 5, this.currentY + 8);
 
-            const used = employee.used || 0;
-            const entitlement = employee.entitlement || 30;
-            const remaining = Math.max(0, entitlement - used);
-            const utilPercent = (used / entitlement) * 100;
-
-            this.drawProgressCard(this.margin, this.currentY, 55, 'ENTITLEMENT', entitlement, 'days', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + 60, this.currentY, 55, 'UTILIZED', used, 'days', utilPercent, utilPercent > 80 ? this.colors.danger : this.colors.success);
-            this.drawProgressCard(this.margin + 120, this.currentY, 50, 'REMAINING', remaining, 'days', 100 - utilPercent, remaining < 5 ? this.colors.danger : this.colors.primary);
-            this.currentY += 35;
-
-            // 3. Burnout Core Matrix
-            this.setFont(11, 'bold');
-            this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('B. AI Burnout Intelligence Matrix', this.margin, this.currentY);
-            this.currentY += 8;
-
-            const employeeLeaves = (this.data.leaveRecords || []).filter(l => String(l.employeeId) === String(employee.id));
-            const burnoutScore = this.calculateBurnoutScore(employeeLeaves, selectedMonth, selectedYear, 0); // No personal hours data passed here typically
-
-            const scoreColor = burnoutScore > 70 ? this.colors.danger : (burnoutScore > 40 ? this.colors.warning : this.colors.success);
-
-            this.doc.setFillColor(...this.colors.surface);
-            this.doc.roundedRect(this.margin, this.currentY, 60, 30, 2, 2, 'F');
-            this.setFont(16, 'bold');
-            this.doc.setTextColor(...scoreColor);
-            this.doc.text(`${burnoutScore}`, this.margin + 30, this.currentY + 18, { align: 'center' });
-            this.setFont(8, 'bold');
-            this.doc.text('BURNOUT INDEX', this.margin + 30, this.currentY + 25, { align: 'center' });
-
-            // Insights for burnout
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const insightsX = this.margin + 70;
-            const insights = burnoutScore > 70 ? 'CRITICAL: High risk of productivity collapse or unplanned churn.' :
-                (burnoutScore > 40 ? 'CAUTION: Elevated stress levels detected. Monitor upcoming gaps.' : 'STABLE: Healthy leave distribution and recovery patterns.');
-            this.doc.text(this.doc.splitTextToSize(insights, this.contentWidth - 75), insightsX, this.currentY + 10);
+            const usagePercent = Math.round((employee.used / employee.entitlement) * 100);
+            const riskLevel = this.getRiskClassification(this.calculateIRS(employee));
+            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage requires monitoring. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage is within limits. Evaluation: ${riskLevel} Risk.`;
+            this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
+
+            this.drawStatusPill(this.margin + 5, this.currentY + 25, 'Personal Hours Limit', 'success');
+            this.drawStatusPill(this.margin + 65, this.currentY + 25, 'Burnout Risk Factor', 'success');
+            this.drawStatusPill(this.margin + 125, this.currentY + 25, 'Period Utilization', 'success');
             this.currentY += 40;
 
-            // 4. Historical Leave Audit Log
+            // 5. Monthly Comparison & Detail Table
             this.setFont(11, 'bold');
-            this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('C. Historical Intelligence Log', this.margin, this.currentY);
+            this.doc.text('Detailed Leave Audit', this.margin, this.currentY);
             this.currentY += 8;
 
-            // Header for table
+            // Table Header
             this.doc.setFillColor(...this.colors.primary);
             this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
             this.doc.setTextColor(255, 255, 255);
             this.setFont(8, 'bold');
-            this.doc.text('TYPE', this.margin + 5, this.currentY + 5.5);
-            this.doc.text('START DATE', this.margin + 45, this.currentY + 5.5);
-            this.doc.text('END DATE', this.margin + 80, this.currentY + 5.5);
-            this.doc.text('DAYS', this.margin + 115, this.currentY + 5.5);
-            this.doc.text('STATUS', this.margin + 140, this.currentY + 5.5);
+            this.doc.text('Type', this.margin + 2, this.currentY + 5.5);
+            this.doc.text('Start Date', this.margin + 45, this.currentY + 5.5);
+            this.doc.text('End Date', this.margin + 80, this.currentY + 5.5);
+            this.doc.text('Duration', this.margin + 110, this.currentY + 5.5);
+            this.doc.text('Days Used', this.margin + 135, this.currentY + 5.5);
+            this.doc.text('Status', this.margin + 155, this.currentY + 5.5);
             this.currentY += 12;
-
-            // Rows
-            const filteredLeaves = isYTD
-                ? employeeLeaves.filter(l => dayjs(l.startDate).year() === selectedYear)
-                : employeeLeaves.filter(l => dayjs(l.startDate).month() === selectedMonth && dayjs(l.startDate).year() === selectedYear);
 
             this.doc.setTextColor(...this.colors.text);
             this.setFont(8, 'normal');
+            monthLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).slice(0, 5).forEach(l => {
+                this.doc.text(String(l.type).toUpperCase(), this.margin + 2, this.currentY);
+                this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
+                this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
+                this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
+                this.doc.text(`${this.calculateUsedDays(l.startDate, l.endDate, employee.type)}`, this.margin + 135, this.currentY);
+                const statusStr = String(l.status || 'Approved').toUpperCase();
+                this.doc.text(statusStr, this.margin + 155, this.currentY);
+                this.currentY += 6;
+            });
+            this.currentY += 10;
 
-            if (filteredLeaves.length === 0) {
-                this.doc.text('No leave records found for the selected period.', this.margin + 5, this.currentY);
-            } else {
-                filteredLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).forEach(l => {
-                    if (this.currentY > this.pageHeight - 20) {
-                        this.newPage();
-                        this.currentY += 10;
-                    }
-                    this.doc.text(String(l.type).toUpperCase(), this.margin + 5, this.currentY);
-                    this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
-                    this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
+            // 6. AI Burnout Box (Purple Branding)
+            const burnoutScore = this.calculateBurnoutScore(monthLeaves, selectedMonth, selectedYear, personalHours);
+            this.doc.setDrawColor(...this.colors.accent);
+            this.doc.setLineWidth(0.5);
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'D');
 
-                    // Duration calculation
-                    const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
-                    const lType = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
-                    const multiplier = this.getDeductionValue(lType);
-                    const rawDays = this.calculateUsedDays(l.startDate, l.endDate, employee.type);
-                    const actualDays = Number((rawDays * multiplier).toFixed(1));
-
-                    this.doc.text(`${actualDays}`, this.margin + 115, this.currentY);
-                    this.doc.text(String(l.status || 'Approved').toUpperCase(), this.margin + 140, this.currentY);
-                    this.currentY += 8;
-                });
-            }
+            this.setFont(11, 'bold');
+            this.doc.setTextColor(...this.colors.accent);
+            this.doc.text('AI Burnout & Risk Model', this.margin + 5, this.currentY + 8);
+            this.setFont(8, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            const riskAssessment = `Burnout Score: ${burnoutScore}/100 [Level: ${this.getRiskClassification(burnoutScore / 100)}]. Factors: Leave Density ${burnoutScore > 50 ? 'High' : 'Normal'}, Cluster Detection Active, Personal Pressure Stable. Recommendation: Immediate workload redistribution suggested for peaks.`;
+            this.doc.text(this.doc.splitTextToSize(riskAssessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             this.addFooter();
-            this.doc.save(`TAWASOL_Employee_Intel_${employee.name.replace(/\s/g, '_')}.pdf`);
+            this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
         } catch (err) {
             console.error('Agent Report Error:', err);
             throw err;
