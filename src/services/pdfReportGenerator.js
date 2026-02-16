@@ -2,10 +2,12 @@ import { jsPDF } from 'jspdf';
 import dayjs from 'dayjs';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
+import minMax from 'dayjs/plugin/minMax';
 import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, calculateLCI, RISK_WEIGHTS, RISK_COLORS } from '../utils/aiRiskEngine';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
+dayjs.extend(minMax);
 
 /**
  * Enterprise-Grade PDF Reporting Engine for TAWASOL Leave Intelligence Tracker
@@ -62,26 +64,34 @@ class PDFReportGenerator {
     }
 
     // Helper: Calculate used days based on employee type
-    calculateUsedDays(startDate, endDate, employeeType) {
+    calculateUsedDays(startDate, endDate, employeeType, filterStart = null, filterEnd = null) {
         if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
         const end = dayjs(endDate);
         if (!current.isValid() || !end.isValid()) return 0;
 
-        // Categorize by type
+        // Categorize by type (Default to Full-Time if not specified)
         const type = employeeType ? String(employeeType).trim() : 'Full-Time';
 
+        const fs = filterStart ? dayjs(filterStart) : null;
+        const fe = filterEnd ? dayjs(filterEnd) : null;
+
         while (current.isSameOrBefore(end, 'day')) {
-            if (type === 'Outsource') {
-                // Outsource: Count all calendar days
-                count++;
-            } else {
-                // Full-Time / Default: Exclude weekends and public holidays
-                const dayOfWeek = current.day();
-                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
-                if (!isWeekend && !this.isHoliday(current)) {
+            // Check if day is within our period filter (Monthly/YTD)
+            const isInFilter = (!fs || current.isSameOrAfter(fs, 'day')) && (!fe || current.isSameOrBefore(fe, 'day'));
+
+            if (isInFilter) {
+                if (type === 'Outsource') {
+                    // Outsource: Count all calendar days
                     count++;
+                } else {
+                    // Full-Time: Exclude weekends and public holidays
+                    const dayOfWeek = current.day();
+                    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+                    if (!isWeekend && !this.isHoliday(current)) {
+                        count++;
+                    }
                 }
             }
             current = current.add(1, 'day');
@@ -268,21 +278,23 @@ class PDFReportGenerator {
         this.doc.setTextColor(255, 255, 255);
         this.doc.text(initials, 25, 18.5, { align: 'center' });
 
-        // Title
-        this.setFont(22, 'bold');
-        this.doc.text('Leave Intelligence Employee', 45, 16);
-
-        // Metadata
-        this.setFont(9, 'normal');
-        this.doc.setTextColor(200, 200, 200);
-        const generatedDate = dayjs().format('DD MMM YYYY');
-        const periodMonth = dayjs().month(settings.month).format('MMMM YYYY');
-        this.doc.text(`Generated: ${generatedDate} | Period: ${periodMonth} (Monthly Report)`, 45, 24);
-
-        // Name on Right
+        // Title (Top Line)
         this.setFont(18, 'bold');
         this.doc.setTextColor(255, 255, 255);
-        this.doc.text(employee.name, this.pageWidth - this.margin, 16, { align: 'right' });
+        this.doc.text('Leave Intelligence Employee', 45, 14);
+
+        // Employee Name (Middle Line - Vertical Alignment)
+        this.setFont(14, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text(employee.name, 45, 20);
+
+        // Metadata (Bottom Line)
+        this.setFont(8, 'normal');
+        this.doc.setTextColor(200, 200, 200);
+        const generatedDate = dayjs().format('DD MMM YYYY');
+        const isYTD = settings.type === 'YTD';
+        const periodText = isYTD ? `Year ${settings.year || dayjs().year()}` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY');
+        this.doc.text(`Generated: ${generatedDate} | Period: ${periodText} (${isYTD ? 'YTD' : 'Monthly'} Report)`, 45, 27);
 
         this.currentY = headerHeight + 15;
     }
@@ -1357,7 +1369,18 @@ class PDFReportGenerator {
             const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
             const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
             if (typeObj?.isHourly || normalized === 'PERSONAL') return sum;
-            return sum + (dayjs.min(dayjs(l.endDate), endOfMonth).diff(dayjs.max(dayjs(l.startDate), startOfMonth), 'day') + 1);
+
+            const leaveStart = dayjs(l.startDate);
+            const leaveEnd = dayjs(l.endDate);
+
+            // Calculate overlap with the current month
+            const overlapStart = dayjs.max(leaveStart, startOfMonth);
+            const overlapEnd = dayjs.min(leaveEnd, endOfMonth);
+
+            if (overlapStart.isAfter(overlapEnd)) return sum; // No overlap
+
+            const daysInOverlap = overlapEnd.diff(overlapStart, 'day') + 1;
+            return sum + daysInOverlap;
         }, 0);
         const densityScore = Math.min(100, (leaveDays / (workingDays * 0.4)) * 100) * 0.4;
 
@@ -1403,6 +1426,9 @@ class PDFReportGenerator {
 
             const selectedMonth = settings.month !== undefined ? settings.month : dayjs().month();
             const selectedYear = settings.year || dayjs().year();
+            const isYTD = settings.type === 'YTD';
+            const filterStart = isYTD ? dayjs().year(selectedYear).startOf('year') : dayjs().year(selectedYear).month(selectedMonth).startOf('month');
+            const filterEnd = isYTD ? dayjs().year(selectedYear).endOf('year') : filterStart.endOf('month');
 
             // 1. Executive Header
             this.drawAgentHeader(employee, settings);
@@ -1413,20 +1439,29 @@ class PDFReportGenerator {
             this.doc.text('Executive Dashboard', this.margin, this.currentY);
             this.currentY += 8;
 
-            const monthLeaves = (this.data.leaveRecords || []).filter(l =>
-                String(l.employeeId) === String(employee.id) &&
-                dayjs(l.startDate).month() === selectedMonth &&
-                dayjs(l.startDate).year() === selectedYear
-            );
+            const periodLeaves = (this.data.leaveRecords || []).filter(l => {
+                if (String(l.employeeId) !== String(employee.id)) return false;
+                const start = dayjs(l.startDate);
+                const end = dayjs(l.endDate);
+                return start.isSameOrBefore(filterEnd) && end.isSameOrAfter(filterStart);
+            });
 
-            const monthUsed = monthLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type), 0);
-            const personalHours = monthLeaves
+            const usedInPeriod = periodLeaves.reduce((sum, l) => {
+                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                if (!type?.isDeductible || type?.isHourly) return sum;
+                const multiplier = type.deductionValue || 1;
+                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd) * multiplier);
+            }, 0);
+            const personalHours = periodLeaves
                 .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
                 .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
+            const periodLabel = isYTD ? 'YTD' : dayjs().month(selectedMonth).format('MMM');
+            const personalLabel = isYTD ? 'ANNUAL' : 'MONTHLY';
+
             this.drawProgressCard(this.margin, this.currentY, 41, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${dayjs().month(selectedMonth).format('MMM')})`, `${monthUsed.toFixed(1)}d`, '', (monthUsed / 3) * 100, this.colors.accent);
-            this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, 'MONTHLY', (personalHours / 6) * 100, this.colors.warning);
+            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, '', (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, personalLabel, (personalHours / (isYTD ? 72 : 6)) * 100, this.colors.warning);
             this.drawProgressCard(this.margin + 129, this.currentY, 41, 'Balance', `${(employee.entitlement - employee.used).toFixed(1)}d`, 'Remaining', ((employee.entitlement - employee.used) / employee.entitlement) * 100, this.colors.success);
             this.currentY += 35;
 
@@ -1477,7 +1512,7 @@ class PDFReportGenerator {
 
             // 5. Monthly Comparison & Detail Table
             this.setFont(11, 'bold');
-            this.doc.text('Detailed Leave Audit', this.margin, this.currentY);
+            this.doc.text(`Detailed ${isYTD ? 'Yearly' : 'Monthly'} Audit`, this.margin, this.currentY);
             this.currentY += 8;
 
             // Table Header
@@ -1495,7 +1530,7 @@ class PDFReportGenerator {
 
             this.doc.setTextColor(...this.colors.text);
             this.setFont(8, 'normal');
-            monthLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).slice(0, 5).forEach(l => {
+            periodLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).slice(0, 5).forEach(l => {
                 this.doc.text(String(l.type).toUpperCase(), this.margin + 2, this.currentY);
                 this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
                 this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
@@ -1508,7 +1543,7 @@ class PDFReportGenerator {
             this.currentY += 10;
 
             // 6. AI Burnout Box (Purple Branding)
-            const burnoutScore = this.calculateBurnoutScore(monthLeaves, selectedMonth, selectedYear, personalHours);
+            const burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
             this.doc.setDrawColor(...this.colors.accent);
             this.doc.setLineWidth(0.5);
             this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'D');
@@ -1518,7 +1553,7 @@ class PDFReportGenerator {
             this.doc.text('AI Burnout & Risk Model', this.margin + 5, this.currentY + 8);
             this.setFont(8, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const riskAssessment = `Burnout Score: ${burnoutScore}/100 [Level: ${this.getRiskClassification(burnoutScore / 100)}]. Factors: Leave Density ${burnoutScore > 50 ? 'High' : 'Normal'}, Cluster Detection Active, Personal Pressure Stable. Recommendation: Immediate workload redistribution suggested for peaks.`;
+            const riskAssessment = `Burnout Score: ${burnoutResult.score}/100 [Level: ${burnoutResult.level}]. Factors: Leave Density ${burnoutResult.score > 50 ? 'High' : 'Normal'}, Cluster Detection Active, Personal Pressure Stable. Recommendation: Immediate workload redistribution suggested for peaks.`;
             this.doc.text(this.doc.splitTextToSize(riskAssessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             this.addFooter();

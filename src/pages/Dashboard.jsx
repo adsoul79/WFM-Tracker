@@ -311,22 +311,22 @@ const Dashboard = () => {
                     <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
                         <DataObject sx={{ color: '#4F46E5' }} /> Advanced AI <span style={{ color: '#4F46E5' }}>Vision Suite</span>
                     </Typography>
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, mb: 4 }}>
-                        <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-                            <AI_WorkforceVelocity />
-                        </Box>
-                        <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-                            <AI_CoverageEquilibrium />
-                        </Box>
-                        <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-                            <AI_RetentionSignal />
-                        </Box>
-                        <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-                            <AI_EfficiencyFrontier />
-                        </Box>
-                        <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-                            <AI_AnomalyNeuralLink />
-                        </Box>
+                    <Box sx={{
+                        display: 'grid',
+                        gridTemplateColumns: {
+                            xs: '1fr',
+                            sm: 'repeat(2, 1fr)',
+                            md: 'repeat(5, 1fr)'
+                        },
+                        gap: 2.5,
+                        mb: 4,
+                        '& > *': { height: '100%' }
+                    }}>
+                        <AI_WorkforceVelocity />
+                        <AI_CoverageEquilibrium />
+                        <AI_RetentionSignal />
+                        <AI_EfficiencyFrontier />
+                        <AI_AnomalyNeuralLink />
                     </Box>
 
                     {/* AI Risk Intelligence Brief */}
