@@ -320,6 +320,8 @@ const Dashboard = () => {
                         },
                         gap: 2.5,
                         mb: 4,
+                        p: 0.5, // Added padding to contain effects
+                        overflow: 'hidden', // Ensure nothing bleeds out
                         '& > *': { height: '100%' }
                     }}>
                         <AI_WorkforceVelocity />

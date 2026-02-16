@@ -41,9 +41,9 @@ const AI_RetentionSignal = () => {
                 <style>
                     {`
                         @keyframes pulse {
-                            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); }
-                            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(79, 70, 229, 0); }
-                            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+                            0% { transform: scale(0.95); box-shadow: inset 0 0 0 0 ${signal.color}66; }
+                            70% { transform: scale(1); box-shadow: inset 0 0 0 10px ${signal.color}00; }
+                            100% { transform: scale(0.95); box-shadow: inset 0 0 0 0 ${signal.color}00; }
                         }
                     `}
                 </style>

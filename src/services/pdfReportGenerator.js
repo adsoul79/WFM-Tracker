@@ -1200,8 +1200,18 @@ class PDFReportGenerator {
         this.doc.setTextColor(...this.colors.primary);
         this.doc.text(String(value), x + 4, y + 14);
 
-        // Subtitle
-        if (subtitle) {
+        // Subtitle or Comparison
+        if (subtitle && typeof subtitle === 'object') {
+            const { delta, label } = subtitle;
+            const isPositive = delta > 0;
+            const trendIcon = isPositive ? '▲' : (delta < 0 ? '▼' : '•');
+            const trendColor = isPositive ? this.colors.danger : (delta < 0 ? this.colors.success : this.colors.textSecondary);
+
+            this.setFont(7, 'bold');
+            this.doc.setTextColor(...trendColor);
+            const compText = `${trendIcon} ${delta > 0 ? '+' : ''}${delta} ${label}`;
+            this.doc.text(compText, x + width - 4, y + 14, { align: 'right' });
+        } else if (subtitle) {
             this.setFont(8, 'normal');
             this.doc.setTextColor(...this.colors.textSecondary);
             this.doc.text(String(subtitle), x + width - 4, y + 14, { align: 'right' });
@@ -1452,6 +1462,33 @@ class PDFReportGenerator {
                 const multiplier = type.deductionValue || 1;
                 return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd) * multiplier);
             }, 0);
+
+            // Comparison Logic (Previous Period)
+            let comparisonData = null;
+            if (settings.compare && !isYTD) {
+                const prevFilterStart = filterStart.subtract(1, 'month').startOf('month');
+                const prevFilterEnd = prevFilterStart.endOf('month');
+                const prevPeriodLeaves = (this.data.leaveRecords || []).filter(l => {
+                    if (String(l.employeeId) !== String(employee.id)) return false;
+                    const start = dayjs(l.startDate);
+                    const end = dayjs(l.endDate);
+                    return start.isSameOrBefore(prevFilterEnd) && end.isSameOrAfter(prevFilterStart);
+                });
+
+                const prevUsed = prevPeriodLeaves.reduce((sum, l) => {
+                    const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                    if (!type?.isDeductible || type?.isHourly) return sum;
+                    const multiplier = type.deductionValue || 1;
+                    return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, prevFilterStart, prevFilterEnd) * multiplier);
+                }, 0);
+
+                const delta = usedInPeriod - prevUsed;
+                comparisonData = {
+                    delta: Number(delta.toFixed(1)),
+                    label: `vs ${prevFilterStart.format('MMM')}`
+                };
+            }
+
             const personalHours = periodLeaves
                 .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
                 .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
@@ -1460,7 +1497,7 @@ class PDFReportGenerator {
             const personalLabel = isYTD ? 'ANNUAL' : 'MONTHLY';
 
             this.drawProgressCard(this.margin, this.currentY, 41, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, '', (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, comparisonData, (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
             this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, personalLabel, (personalHours / (isYTD ? 72 : 6)) * 100, this.colors.warning);
             this.drawProgressCard(this.margin + 129, this.currentY, 41, 'Balance', `${(employee.entitlement - employee.used).toFixed(1)}d`, 'Remaining', ((employee.entitlement - employee.used) / employee.entitlement) * 100, this.colors.success);
             this.currentY += 35;
@@ -1471,8 +1508,12 @@ class PDFReportGenerator {
             this.currentY += 8;
 
             const trendData = [];
-            for (let i = 11; i >= 0; i--) {
-                const targetDate = dayjs().month(selectedMonth).year(selectedYear).subtract(i, 'month');
+            // Changed: Only show from January of the selected year onwards
+            const startMonth = 0; // January
+            const endMonth = selectedMonth;
+
+            for (let m = startMonth; m <= endMonth; m++) {
+                const targetDate = dayjs().year(selectedYear).month(m);
                 const mIdx = targetDate.month();
                 const yIdx = targetDate.year();
                 const mLeaves = (this.data.leaveRecords || []).filter(l =>
@@ -1480,11 +1521,11 @@ class PDFReportGenerator {
                     dayjs(l.startDate).month() === mIdx &&
                     dayjs(l.startDate).year() === yIdx
                 );
-                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type), 0);
+                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
                 trendData.push({
                     month: targetDate.format('MMM'),
                     totalDays: mUsed,
-                    isTarget: i === 0
+                    isTarget: m === selectedMonth
                 });
             }
             this.drawAdvancedTrendChart(this.margin, this.currentY, this.contentWidth, 50, trendData);
