@@ -390,22 +390,28 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             </Typography>
                                                         )}
 
-                                                        {/* Leave type label in the middle of leave blocks */}
+                                                        {/* Leave type label spanning the entire leave block */}
                                                         {isMiddleOfLeave && leaveInfo.type !== 'PERSONAL_HOURS' && leaveInfo.type !== 'PERSONAL' && (
-                                                            <Typography sx={{
-                                                                fontSize: '0.7rem',
-                                                                fontWeight: 700,
-                                                                color: 'white',
-                                                                textAlign: 'center',
-                                                                lineHeight: 1,
-                                                                textShadow: '0 1px 2px rgba(0,0,0,0.4)',
-                                                                whiteSpace: 'nowrap',
-                                                                overflow: 'hidden',
-                                                                textOverflow: 'ellipsis',
-                                                                px: 0.5
+                                                            <Box sx={{
+                                                                position: 'absolute',
+                                                                left: '50%',
+                                                                top: '50%',
+                                                                transform: 'translate(-50%, -50%)',
+                                                                pointerEvents: 'none',
+                                                                zIndex: 10
                                                             }}>
-                                                                {leaveType?.name || leaveInfo.type}
-                                                            </Typography>
+                                                                <Typography sx={{
+                                                                    fontSize: '0.75rem',
+                                                                    fontWeight: 700,
+                                                                    color: 'white',
+                                                                    textAlign: 'center',
+                                                                    lineHeight: 1,
+                                                                    textShadow: '0 1px 3px rgba(0,0,0,0.5)',
+                                                                    whiteSpace: 'nowrap'
+                                                                }}>
+                                                                    {leaveType?.name || leaveInfo.type}
+                                                                </Typography>
+                                                            </Box>
                                                         )}
                                                     </Box>
                                                 </Tooltip>
