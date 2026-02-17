@@ -3,11 +3,13 @@ import dayjs from 'dayjs';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import minMax from 'dayjs/plugin/minMax';
+import quarterOfYear from 'dayjs/plugin/quarterOfYear';
 import { calculateMLFeatures, calculateAWRS, runMonteCarlo, calculateIRS, calculateLCI, RISK_WEIGHTS, RISK_COLORS } from '../utils/aiRiskEngine';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
 dayjs.extend(minMax);
+dayjs.extend(quarterOfYear);
 
 /**
  * Enterprise-Grade PDF Reporting Engine for TAWASOL Leave Intelligence Tracker
