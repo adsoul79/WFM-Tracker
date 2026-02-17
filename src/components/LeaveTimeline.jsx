@@ -299,6 +299,35 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                             const leaveType = leaveInfo ? (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveInfo.type) : null;
                                             const isMonthStart = index === 0 || day.format('YYYY-MM') !== getDaysRange[index - 1].format('YYYY-MM');
 
+                                            // Detect if this is the start of a leave block
+                                            const prevDay = index > 0 ? getDaysRange[index - 1] : null;
+                                            const prevLeaveInfo = prevDay ? getLeaveInfo(emp, prevDay) : null;
+                                            const isLeaveStart = isLeave && (!prevLeaveInfo || prevLeaveInfo.id !== leaveInfo.id);
+
+                                            // Detect if this is the end of a leave block
+                                            const nextDay = index < getDaysRange.length - 1 ? getDaysRange[index + 1] : null;
+                                            const nextLeaveInfo = nextDay ? getLeaveInfo(emp, nextDay) : null;
+                                            const isLeaveEnd = isLeave && (!nextLeaveInfo || nextLeaveInfo.id !== leaveInfo.id);
+
+                                            // Calculate leave block span for this leave
+                                            let leaveSpan = 0;
+                                            let middleIndex = index;
+                                            if (isLeave) {
+                                                // Count total days in this leave block
+                                                for (let i = 0; i < getDaysRange.length; i++) {
+                                                    const checkDay = getDaysRange[i];
+                                                    const checkLeaveInfo = getLeaveInfo(emp, checkDay);
+                                                    if (checkLeaveInfo && checkLeaveInfo.id === leaveInfo.id) {
+                                                        if (leaveSpan === 0) middleIndex = i; // First occurrence
+                                                        leaveSpan++;
+                                                    }
+                                                }
+                                                // Calculate middle position
+                                                middleIndex = middleIndex + Math.floor(leaveSpan / 2);
+                                            }
+
+                                            const isMiddleOfLeave = isLeave && index === middleIndex;
+
                                             return (
                                                 <Tooltip
                                                     key={day.isValid() ? day.format('YYYY-MM-DD') : Math.random()}
@@ -336,7 +365,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             opacity: isLeave ? 0.8 : 1,
                                                             cursor: isLeave ? 'pointer' : 'default',
                                                             transition: 'all 0.2s',
-                                                            position: 'relative', // Enable absolute positioning for children
+                                                            position: 'relative',
                                                             display: 'flex',
                                                             alignItems: 'center',
                                                             justifyContent: 'center',
@@ -347,6 +376,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             } : {}
                                                         }}
                                                     >
+                                                        {/* Duration label for Personal Hours */}
                                                         {isLeave && (leaveInfo.type === 'PERSONAL_HOURS' || leaveInfo.type === 'PERSONAL') && (
                                                             <Typography sx={{
                                                                 fontSize: '0.65rem',
@@ -357,6 +387,24 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                                 textShadow: '0 1px 2px rgba(0,0,0,0.3)'
                                                             }}>
                                                                 {leaveInfo.duration ? `${Number(leaveInfo.duration)}h` : ''}
+                                                            </Typography>
+                                                        )}
+
+                                                        {/* Leave type label in the middle of leave blocks */}
+                                                        {isMiddleOfLeave && leaveInfo.type !== 'PERSONAL_HOURS' && leaveInfo.type !== 'PERSONAL' && (
+                                                            <Typography sx={{
+                                                                fontSize: '0.7rem',
+                                                                fontWeight: 700,
+                                                                color: 'white',
+                                                                textAlign: 'center',
+                                                                lineHeight: 1,
+                                                                textShadow: '0 1px 2px rgba(0,0,0,0.4)',
+                                                                whiteSpace: 'nowrap',
+                                                                overflow: 'hidden',
+                                                                textOverflow: 'ellipsis',
+                                                                px: 0.5
+                                                            }}>
+                                                                {leaveType?.name || leaveInfo.type}
                                                             </Typography>
                                                         )}
                                                     </Box>
