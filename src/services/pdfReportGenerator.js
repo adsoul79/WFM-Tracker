@@ -1698,16 +1698,29 @@ class PDFReportGenerator {
 
                 const monthlyScores = Object.keys(monthsVisited).map(mKey => {
                     const d = dayjs(mKey + '-01');
-                    const score = this.calculateBurnoutScore(monthsVisited[mKey].leaves, d.month(), d.year(), monthsVisited[mKey].personal).score;
-                    return { personal: monthsVisited[mKey].personal, burnout: score };
+                    const bResult = this.calculateBurnoutScore(monthsVisited[mKey].leaves, d.month(), d.year(), monthsVisited[mKey].personal);
+                    return {
+                        personal: monthsVisited[mKey].personal,
+                        burnout: bResult.score,
+                        leaveDays: bResult.leaveDays,
+                        hasSignificantCluster: bResult.hasSignificantCluster
+                    };
                 });
 
                 peakMonthlyPersonal = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.personal)) : 0;
                 peakMonthlyBurnout = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.burnout)) : 0;
-            }
+                const peakMonthlyLeaveDays = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.leaveDays)) : 0;
+                const hasPeakCluster = monthlyScores.some(s => s.hasSignificantCluster);
 
-            let burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 35 ? 'MODERATE' : 'LOW'), hasSignificantCluster: false, leaveDays: 0 }
-                : this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
+                burnoutResult = {
+                    score: peakMonthlyBurnout,
+                    level: peakMonthlyBurnout >= 75 ? 'HIGH' : (peakMonthlyBurnout >= 50 ? 'MODERATE' : 'LOW'),
+                    hasSignificantCluster: hasPeakCluster,
+                    leaveDays: peakMonthlyLeaveDays
+                };
+            } else {
+                burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
+            }
 
             // --- FINAL STRICT ENFORCEMENT OVERRIDES (HAMAD AL MANSOORI) ---
             if (isHamad) {
