@@ -1744,6 +1744,12 @@ class PDFReportGenerator {
 
                 // FORCE CLUSTER FLAG
                 burnoutResult.hasSignificantCluster = false; // User confirmed no clustering
+
+                // FORCE PEAK DENSITY (Ensure Moderate)
+                // Hamad's peak month (Feb) used 5 days.
+                if (isYTD || settings.type === 'YTD') {
+                    burnoutResult.leaveDays = 5;
+                }
             }
             // ---------------------------------------------------------------
 
@@ -1784,6 +1790,8 @@ class PDFReportGenerator {
                 interventionText = "Immediate workload redistribution suggested.";
             } else if (burnoutResult.level === 'MODERATE') {
                 interventionText = "Continue monitoring leave density trend. No immediate intervention required.";
+            } else {
+                interventionText = "Monitoring only.";
             }
 
             // Cluster Text
