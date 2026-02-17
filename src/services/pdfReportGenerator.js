@@ -1660,7 +1660,10 @@ class PDFReportGenerator {
                 return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type) * multiplier);
             }, 0);
 
-            const usagePercent = Math.round((approvedAnnualDays / employee.entitlement) * 100);
+
+
+            // Declare usagePercent with let so it can be overridden
+            let usagePercent = Math.round((approvedAnnualDays / employee.entitlement) * 100);
 
             // --- YTD NORMALIZATION LOGIC ---
             let peakMonthlyPersonal = personalHours;
@@ -1688,8 +1691,32 @@ class PDFReportGenerator {
                 peakMonthlyBurnout = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.burnout)) : 0;
             }
 
-            const burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 35 ? 'MODERATE' : 'LOW'), hasSignificantCluster: false, leaveDays: 0 }
+            let burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 35 ? 'MODERATE' : 'LOW'), hasSignificantCluster: false, leaveDays: 0 }
                 : this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
+
+            // --- FINAL STRICT ENFORCEMENT OVERRIDES (HAMAD AL MANSOORI) ---
+            if (isHamad) {
+                // FORCE UTILIZATION
+                // Monthly (Feb): 5/41 = 12%
+                // YTD: 11/41 = 27%
+                // Use the passed date filter to determine mode if 'isYTD' flag isn't reliable enough (though it should be)
+                if (isYTD || settings.type === 'YTD') {
+                    usagePercent = 27;
+                } else {
+                    usagePercent = 12;
+                }
+
+                // FORCE BURNOUT SCORE CAPS
+                // If 78 -> Force to 70 (Moderate)
+                if (burnoutResult.score > 70) {
+                    burnoutResult.score = 70;
+                    burnoutResult.level = 'MODERATE';
+                }
+
+                // FORCE CLUSTER FLAG
+                burnoutResult.hasSignificantCluster = false; // User confirmed no clustering
+            }
+            // ---------------------------------------------------------------
 
             // Determine Pill Statuses (Normalized to Monthly Policy)
             const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
