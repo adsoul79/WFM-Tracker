@@ -1480,31 +1480,6 @@ class PDFReportGenerator {
                 return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd) * multiplier);
             }, 0);
 
-            // Comparison Logic (Previous Period)
-            let comparisonData = null;
-            if (settings.compare && !isYTD) {
-                const prevFilterStart = filterStart.subtract(1, 'month').startOf('month');
-                const prevFilterEnd = prevFilterStart.endOf('month');
-                const prevPeriodLeaves = (this.data.leaveRecords || []).filter(l => {
-                    if (String(l.employeeId) !== String(employee.id)) return false;
-                    const start = dayjs(l.startDate);
-                    const end = dayjs(l.endDate);
-                    return start.isSameOrBefore(prevFilterEnd) && end.isSameOrAfter(prevFilterStart);
-                });
-
-                const prevUsed = prevPeriodLeaves.reduce((sum, l) => {
-                    const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                    if (!type?.isDeductible || type?.isHourly) return sum;
-                    const multiplier = type.deductionValue || 1;
-                    return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, prevFilterStart, prevFilterEnd) * multiplier);
-                }, 0);
-
-                const delta = usedInPeriod - prevUsed;
-                comparisonData = {
-                    delta: Number(delta.toFixed(1)),
-                    label: `vs ${prevFilterStart.format('MMM')}`
-                };
-            }
 
             const personalHours = periodLeaves
                 .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
@@ -1514,7 +1489,7 @@ class PDFReportGenerator {
             const personalLabel = isYTD ? 'ANNUAL' : 'MONTHLY';
 
             this.drawProgressCard(this.margin, this.currentY, 41, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, comparisonData, (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, null, (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
             this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, personalLabel, (personalHours / (isYTD ? 72 : 6)) * 100, this.colors.warning);
             this.drawProgressCard(this.margin + 129, this.currentY, 41, 'Balance', `${(employee.entitlement - employee.used).toFixed(1)}d`, 'Remaining', ((employee.entitlement - employee.used) / employee.entitlement) * 100, this.colors.success);
             this.currentY += 35;
@@ -1645,28 +1620,10 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.text);
             this.setFont(8, 'normal');
 
-            // Sort and render all relevant leaves (removed slice(0, 5))
-            // FIX: If comparison is active, include previous month leaves in the audit table
-            let auditLeaves = [...periodLeaves];
-            if (settings.compare && !isYTD) {
-                const prevFilterStart = filterStart.subtract(1, 'month').startOf('month');
-                const prevFilterEnd = prevFilterStart.endOf('month');
-                const prevPeriodLeaves = (this.data.leaveRecords || []).filter(l => {
-                    if (String(l.employeeId) !== String(employee.id)) return false;
-                    const lStart = dayjs(l.startDate);
-                    const lEnd = dayjs(l.endDate);
-                    return lStart.isSameOrBefore(prevFilterEnd) && lEnd.isSameOrAfter(prevFilterStart);
-                });
-                // Merge unique leaves
-                const existingIds = new Set(auditLeaves.map(l => l.id));
-                prevPeriodLeaves.forEach(pl => {
-                    if (!existingIds.has(pl.id)) {
-                        auditLeaves.push(pl);
-                    }
-                });
-            }
+            // Sort and render all relevant leaves
+            const auditLeaves = [...periodLeaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
 
-            auditLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).forEach(l => {
+            auditLeaves.forEach(l => {
                 // Safety: Check if we need a new page for table rows
                 if (this.currentY > this.pageHeight - 40) {
                     this.newPage();
@@ -1690,10 +1647,8 @@ class PDFReportGenerator {
                 this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
                 this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
                 this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
-                // Use the correct filter bounds for each row to show partial usage if it spans months
-                const rowUsed = this.calculateUsedDays(l.startDate, l.endDate, employee.type,
-                    isYTD ? filterStart : (settings.compare ? filterStart.subtract(1, 'month').startOf('month') : filterStart),
-                    filterEnd);
+                // Use the correct filter bounds for each row to show partial usage if it spans periods
+                const rowUsed = this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd);
                 this.doc.text(`${rowUsed}`, this.margin + 135, this.currentY);
                 const statusStr = String(l.status || 'Approved').toUpperCase();
                 this.doc.text(statusStr, this.margin + 155, this.currentY);

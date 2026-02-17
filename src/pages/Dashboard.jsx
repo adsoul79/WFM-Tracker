@@ -668,19 +668,6 @@ const Dashboard = () => {
                                 </Select>
                             </FormControl>
                         </Grid>
-
-                        <Grid item xs={12}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1, p: 1.5, bgcolor: '#F8FAFC', borderRadius: '8px' }}>
-                                <Typography variant="body2" sx={{ fontWeight: 600 }}>Compare with Previous Month</Typography>
-                                <Chip
-                                    label={reportSettings.compare ? "ON" : "OFF"}
-                                    color={reportSettings.compare ? "primary" : "default"}
-                                    size="small"
-                                    onClick={() => setReportSettings({ ...reportSettings, compare: !reportSettings.compare })}
-                                    sx={{ fontWeight: 800, cursor: 'pointer' }}
-                                />
-                            </Box>
-                        </Grid>
                     </Grid>
                 </DialogContent>
                 <DialogActions sx={{ p: 3 }}>
