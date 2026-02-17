@@ -131,10 +131,7 @@ export const AppProvider = ({ children }) => {
 
             // Normalize existing types and ensure PERSONAL_HOURS is present
             let processedTypes = loadedTypes.map(t => {
-                const isPersonal = t.code === 'PERSONAL' || t.name === 'Personal Permission' || t.name === 'Personal Hours' || t.code === 'PERSONAL_HOURS';
-                if (isPersonal) {
-                    return { ...t, name: 'Personal Hours', code: 'PERSONAL_HOURS', isHourly: true };
-                }
+                // Only normalize the code to uppercase, don't override user's custom name/color
                 return { ...t, code: t.code ? t.code.toUpperCase() : (t.name ? t.name.toUpperCase() : 'ANNUAL') };
             });
 
