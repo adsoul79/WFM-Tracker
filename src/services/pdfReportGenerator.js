@@ -309,36 +309,50 @@ class PDFReportGenerator {
     }
 
     // NEW: Helper for Status Pills (Intelligence Summary)
-    drawStatusPill(x, y, label, status = 'success') {
-        const pillWidth = 53; // Slightly narrower to fit 3 in 170mm
-        const pillHeight = 8;
+    // NEW: Helper for Status Pills (Intelligence Summary) - STRICT ALIGNMENT
+    drawStatusPill(x, y, width, height, label, status = 'success') {
         const color = status === 'success' ? this.colors.success : (status === 'warning' ? this.colors.warning : this.colors.danger);
-        const icon = status === 'success' ? '✔' : (status === 'warning' ? '!' : 'X');
 
+        // 1. Identical Dimensions (Enforced via arguments)
         this.doc.setDrawColor(...color);
-        this.doc.setLineWidth(0.4);
-        this.doc.roundedRect(x, y, pillWidth, pillHeight, 4, 4, 'D');
+        this.doc.setLineWidth(0.3); // Identical border thickness
+        this.doc.roundedRect(x, y, width, height, height / 2, height / 2, 'D'); // Full rounded pill
+
+        // 2. Standardize Icon Container
+        const iconRadius = 2.5;
+        const iconCenterX = x + 5;
+        const iconCenterY = y + (height / 2);
 
         this.doc.setFillColor(...color);
-        this.doc.circle(x + 5, y + 4, 2.8, 'F');
+        this.doc.circle(iconCenterX, iconCenterY, iconRadius, 'F');
 
-        // White Icon Mock
+        // White Icon Mock (Perfectly Centered)
         this.doc.setDrawColor(255, 255, 255);
-        this.doc.setLineWidth(0.3);
+        this.doc.setLineWidth(0.4); // Identical stroke
+
         if (status === 'success') {
-            this.doc.line(x + 4.2, y + 4, x + 4.8, y + 5);
-            this.doc.line(x + 4.8, y + 5, x + 5.8, y + 3.2);
+            // Checkmark
+            this.doc.line(iconCenterX - 0.8, iconCenterY, iconCenterX - 0.2, iconCenterY + 1.2);
+            this.doc.line(iconCenterX - 0.2, iconCenterY + 1.2, iconCenterX + 1.2, iconCenterY - 1);
         } else if (status === 'warning') {
-            this.doc.line(x + 5, y + 2.5, x + 5, y + 4.5);
-            this.doc.circle(x + 5, y + 5.5, 0.2, 'FD');
+            // Exclamation
+            this.doc.line(iconCenterX, iconCenterY - 1.2, iconCenterX, iconCenterY + 0.5);
+            this.doc.circle(iconCenterX, iconCenterY + 1.2, 0.2, 'FD');
         } else {
-            this.doc.line(x + 4, y + 3, x + 6, y + 5);
-            this.doc.line(x + 6, y + 3, x + 4, y + 5);
+            // Cross
+            const s = 0.8;
+            this.doc.line(iconCenterX - s, iconCenterY - s, iconCenterX + s, iconCenterY + s);
+            this.doc.line(iconCenterX + s, iconCenterY - s, iconCenterX - s, iconCenterY + s);
         }
 
+        // 3. Vertical Centering - Text
         this.setFont(8, 'bold');
         this.doc.setTextColor(...this.colors.text);
-        this.doc.text(label, x + 10, y + 5.5);
+
+        // Optically align text to center with icon
+        // Text baseline adjustment (approx +1/3 of font size)
+        const textY = iconCenterY + 1.2;
+        this.doc.text(label, x + 10, textY);
     }
 
     // Helper: Draw Gauges (Manual Drawing)
@@ -1752,14 +1766,30 @@ class PDFReportGenerator {
             const clusterText = burnoutResult.hasSignificantCluster ? "Cluster Detection Active." : "No abnormal leave clustering detected.";
 
             const assessment = `Staff member has utilized ${Math.round(usagePercent)}% of annual entitlement. Usage ${usageNarrative}. Forecast: ${forecastNarrative}. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. ${balanceNote}. Risk Status: ${burnoutResult.level} (${burnoutResult.score}/100). ${clusterText} Recommendation: ${interventionText}`;
-            this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
+            const assessmentLines = this.doc.splitTextToSize(assessment, this.contentWidth - 10);
+            this.doc.text(assessmentLines, this.margin + 5, this.currentY + 15);
 
-            // Pills Grid - Even spacing (3 pills @ 53mm each = 159mm + gaps)
-            const pillY = this.currentY + 25;
-            this.drawStatusPill(this.margin + 2, pillY, 'Personal Hours Limit', personalStatus);
-            this.drawStatusPill(this.margin + 58, pillY, 'Burnout Risk Factor', burnoutStatus);
-            this.drawStatusPill(this.margin + 114, pillY, 'Period Utilization', usageStatus);
-            this.currentY += 40;
+            // UPDATE Y position based on text height to ensure proper gap
+            const textHeight = assessmentLines.length * 5; // approx 5mm per line block
+            const currentTextBottom = this.currentY + 15 + textHeight;
+
+            // 5. Proper Top Spacing (min 10mm gap from text bottom)
+            const pillY = currentTextBottom + 10;
+
+            // 4. Equal Horizontal Spacing Calculation
+            const pillCount = 3;
+            const gap = 4; // 4mm uniform gap
+            const totalGapWidth = gap * (pillCount - 1);
+            const availableWidth = this.contentWidth;
+            const mpillWidth = (availableWidth - totalGapWidth) / pillCount; // Calculated exact width
+            const mpillHeight = 9; // Identical height
+
+            // Draw Pills Symmetrically
+            this.drawStatusPill(this.margin, pillY, mpillWidth, mpillHeight, 'Personal Hours Limit', personalStatus);
+            this.drawStatusPill(this.margin + mpillWidth + gap, pillY, mpillWidth, mpillHeight, 'Burnout Risk Factor', burnoutStatus);
+            this.drawStatusPill(this.margin + (mpillWidth + gap) * 2, pillY, mpillWidth, mpillHeight, 'Period Utilization', usageStatus);
+
+            this.currentY = pillY + mpillHeight + 20; // Bottom spacing after pills
 
             // 5. Monthly Comparison & Detail Table - Safety check for section header
             if (this.currentY > this.pageHeight - 60) {
