@@ -822,9 +822,14 @@ export const AppProvider = ({ children }) => {
         // Note: Full recalculation of 'used' days would happen in useEffect or on-demand
     };
 
-    const removeLeave = (id) => {
+    const removeLeave = async (id) => {
         const strId = String(id);
         const leave = leaveRecords.find(l => String(l.id) === strId);
+        if (!leave) return;
+
+        // Optimistic UI Update
+        setLeaveRecords(prev => prev.filter(l => String(l.id) !== strId));
+
         if (leave) {
             const days = calculateUsedDays(leave.startDate, leave.endDate);
             const leaveType = leaveTypes.find(t => t.code === leave.type);
@@ -836,7 +841,14 @@ export const AppProvider = ({ children }) => {
                 ));
             }
         }
-        setLeaveRecords(leaveRecords.filter(l => String(l.id) !== strId));
+
+        // Persist to Cloud (if applicable)
+        try {
+            await fetch(`/api/leaves?id=${strId}`, { method: 'DELETE' });
+        } catch (error) {
+            console.error('Failed to delete leave from cloud:', error);
+            // Optional: Revert UI if needed, but for now we prioritize UI responsiveness
+        }
     };
 
     const addHoliday = (name, startDate, endDate) => {

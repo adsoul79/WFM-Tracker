@@ -30,10 +30,10 @@ const MonthMiniGrid = ({ month, leaveRecords, employees, getLeaveColor, isHolida
                         const start = dayjs(l.startDate);
                         const end = dayjs(l.endDate);
                         const emp = (Array.isArray(employees) ? employees : []).find(e => String(e.id) === String(l.employeeId));
-                        
+
                         const inRange = day.isSame(start, 'day') || day.isAfter(start, 'day') && day.isBefore(end.add(1, 'day'), 'day');
                         if (!inRange) return false;
-                        
+
                         // Hide on weekends/holidays for Full-Time staff
                         const isOutsource = emp?.type === 'Outsource';
                         const isWorkingDay = day.day() !== 0 && day.day() !== 6 && !isHoliday(day);
@@ -107,6 +107,7 @@ const Calendar = () => {
     const monthsInYear = Array.from({ length: 12 }, (_, i) => dayjs().year(selectedYear).month(i));
 
     const getLeaveColor = (leaveType) => {
+        if (leaveType === 'PERSONAL_HOURS' || leaveType === 'PERSONAL') return '#8B5CF6';
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
         return type ? type.color : '#F59E0B';
     };
