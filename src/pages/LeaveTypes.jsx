@@ -120,13 +120,27 @@ const LeaveTypes = () => {
                         value={newType.code} onChange={(e) => setNewType({ ...newType, code: e.target.value })}
                     />
                     <Grid container spacing={2} sx={{ mt: 1 }}>
-                        <Grid item xs={8}>
+                        <Grid item xs={6}>
                             <TextField
                                 fullWidth label="Color (Hex)"
                                 value={newType.color} onChange={(e) => setNewType({ ...newType, color: e.target.value })}
                             />
                         </Grid>
-                        <Grid item xs={4} sx={{ display: 'flex', alignItems: 'center' }}>
+                        <Grid item xs={3} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <input
+                                type="color"
+                                value={newType.color}
+                                onChange={(e) => setNewType({ ...newType, color: e.target.value })}
+                                style={{
+                                    width: '100%',
+                                    height: 40,
+                                    border: '1px solid #ddd',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer'
+                                }}
+                            />
+                        </Grid>
+                        <Grid item xs={3} sx={{ display: 'flex', alignItems: 'center' }}>
                             <Box sx={{ width: '100%', height: 40, borderRadius: 1, bgcolor: newType.color, border: '1px solid #ddd' }} />
                         </Grid>
                     </Grid>
@@ -188,13 +202,27 @@ const LeaveTypes = () => {
                         value={editType.code} onChange={(e) => setEditType({ ...editType, code: e.target.value })}
                     />
                     <Grid container spacing={2} sx={{ mt: 1 }}>
-                        <Grid item xs={8}>
+                        <Grid item xs={6}>
                             <TextField
                                 fullWidth label="Color (Hex)"
                                 value={editType.color} onChange={(e) => setEditType({ ...editType, color: e.target.value })}
                             />
                         </Grid>
-                        <Grid item xs={4} sx={{ display: 'flex', alignItems: 'center' }}>
+                        <Grid item xs={3} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <input
+                                type="color"
+                                value={editType.color}
+                                onChange={(e) => setEditType({ ...editType, color: e.target.value })}
+                                style={{
+                                    width: '100%',
+                                    height: 40,
+                                    border: '1px solid #ddd',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer'
+                                }}
+                            />
+                        </Grid>
+                        <Grid item xs={3} sx={{ display: 'flex', alignItems: 'center' }}>
                             <Box sx={{ width: '100%', height: 40, borderRadius: 1, bgcolor: editType.color, border: '1px solid #ddd' }} />
                         </Grid>
                     </Grid>
