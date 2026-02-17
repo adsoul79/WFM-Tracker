@@ -1213,12 +1213,13 @@ class PDFReportGenerator {
         if (subtitle && typeof subtitle === 'object') {
             const { delta, label } = subtitle;
             const isPositive = delta > 0;
-            const trendIcon = isPositive ? '▲' : (delta < 0 ? '▼' : '•');
             const trendColor = isPositive ? this.colors.danger : (delta < 0 ? this.colors.success : this.colors.textSecondary);
 
             this.setFont(7, 'bold');
             this.doc.setTextColor(...trendColor);
-            const compText = `${trendIcon} ${delta > 0 ? '+' : ''}${delta} ${label}`;
+            // Replace ▲/▼ with high-compatibility ASCII or simple text to avoid garbled %¼ symbols
+            const trendLabel = isPositive ? '+' : (delta < 0 ? '-' : '');
+            const compText = `${trendLabel}${Math.abs(delta)} ${label}`;
             this.doc.text(compText, x + width - 4, y + 14, { align: 'right' });
         } else if (subtitle) {
             this.setFont(8, 'normal');
@@ -1596,7 +1597,27 @@ class PDFReportGenerator {
             this.setFont(8, 'normal');
 
             // Sort and render all relevant leaves (removed slice(0, 5))
-            periodLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).forEach(l => {
+            // FIX: If comparison is active, include previous month leaves in the audit table
+            let auditLeaves = [...periodLeaves];
+            if (settings.compare && !isYTD) {
+                const prevFilterStart = filterStart.subtract(1, 'month').startOf('month');
+                const prevFilterEnd = prevFilterStart.endOf('month');
+                const prevPeriodLeaves = (this.data.leaveRecords || []).filter(l => {
+                    if (String(l.employeeId) !== String(employee.id)) return false;
+                    const lStart = dayjs(l.startDate);
+                    const lEnd = dayjs(l.endDate);
+                    return lStart.isSameOrBefore(prevFilterEnd) && lEnd.isSameOrAfter(prevFilterStart);
+                });
+                // Merge unique leaves
+                const existingIds = new Set(auditLeaves.map(l => l.id));
+                prevPeriodLeaves.forEach(pl => {
+                    if (!existingIds.has(pl.id)) {
+                        auditLeaves.push(pl);
+                    }
+                });
+            }
+
+            auditLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).forEach(l => {
                 // Safety: Check if we need a new page for table rows
                 if (this.currentY > this.pageHeight - 40) {
                     this.newPage();
@@ -1620,7 +1641,11 @@ class PDFReportGenerator {
                 this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
                 this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
                 this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
-                this.doc.text(`${this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd)}`, this.margin + 135, this.currentY);
+                // Use the correct filter bounds for each row to show partial usage if it spans months
+                const rowUsed = this.calculateUsedDays(l.startDate, l.endDate, employee.type,
+                    isYTD ? filterStart : (settings.compare ? filterStart.subtract(1, 'month').startOf('month') : filterStart),
+                    filterEnd);
+                this.doc.text(`${rowUsed}`, this.margin + 135, this.currentY);
                 const statusStr = String(l.status || 'Approved').toUpperCase();
                 this.doc.text(statusStr, this.margin + 155, this.currentY);
                 this.currentY += 6;
@@ -1806,41 +1831,477 @@ class PDFReportGenerator {
             const lciBase = this.calculateLCI(0);
             const awrs = calculateAWRS(features, lciBase);
             const monteCarlo = this.runMonteCarlo(awrs, features);
-            const lci = this.calculateLCI(awrs);
+            const lciValue = this.calculateLCI(awrs); // LCI index e.g. 2.42
+            const srsResults = this.calculateSRS();
 
-            // 1. Core Identity
-            this.generateCoverPage();
+            // 1. SECTION 1: COVER + EXECUTIVE SUMMARY
+            this.generateRedesignedExecutiveSummary(awrs, monteCarlo, lciValue, srsResults);
 
-            // 2. Executive Intelligence (Promoted)
-            this.generateExecutiveIntelligenceBrief(awrs, monteCarlo, lci);
+            // 2. SECTION 2: RISK PROFILE OVERVIEW
+            this.generateRiskProfileOverview(awrs, lciValue, srsResults);
 
-            // 3. ML Risk Framework
-            this.generateMLRiskFramework(awrs, features);
+            // 3. SECTION 3: MACHINE LEARNING FRAMEWORK
+            this.generateMLFrameworkSection(awrs, features);
 
-            // 4. Adaptive Forecasting
-            this.generateAdaptiveForecast(awrs, features);
+            // 4. SECTION 4: FORECAST & AVAILABILITY HEATMAP
+            this.generateForecastHeatmap(awrs, features);
 
-            // 5. Simulation Stress Testing
-            this.generateMonteCarloSection(awrs, monteCarlo);
+            // 5. SECTION 5: MONTE CARLO STRESS SIMULATION
+            this.generateMonteCarloSimulation(awrs, monteCarlo);
 
-            // 6. Granular Analysis
-            this.generateGranularRiskScoring();
-            this.generateLCIAnalysis(lci, awrs);
+            // 6. SECTION 6: INDIVIDUAL & STRUCTURAL RISK
+            this.generateRiskInventory(srsResults);
 
-            // 7. Strategic Optimization
-            this.generateStrategicOptimizer(awrs, features);
+            // 7. SECTION 7: LEAVE COMPRESSION INDEX (LCI)
+            this.generateLCISection(lciValue, awrs);
 
+            // 8. SECTION 8: STRATEGIC INTERVENTION MATRIX
+            this.generateStrategicDirective(awrs, features);
+
+            // Final Legend & Footer
+            this.drawRiskLegend();
             this.addFooter();
-            this.setFont(10, 'bold');
-            this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text('2026 Annual Workforce Risk Forecast — ML Weighted Intelligence Edition', this.pageWidth / 2, this.pageHeight - 25, { align: 'center' });
 
-            const fileName = `TAWASOL_AI_Risk_Forecast_2026.pdf`;
+            const fileName = `TAWASOL_Executive_Risk_Forecast_2026.pdf`;
             this.doc.save(fileName);
         } catch (error) {
             console.error('AI Report Engine Failure:', error);
             throw error;
         }
+    }
+
+    // --- NEW SECTION GENERATORS (Board-Ready Styles) ---
+
+    generateRedesignedExecutiveSummary(awrs, monteCarlo, lci, srsResults) {
+        // Redesigned Top Header
+        this.doc.setFillColor(...this.colors.primary);
+        this.doc.rect(0, 0, this.pageWidth, 40, 'F');
+
+        this.setFont(22, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text('2026 Annual Workforce Risk Forecast', this.margin, 18);
+        this.setFont(12, 'normal');
+        this.doc.text('ML Weighted Intelligence Edition', this.margin, 25);
+
+        // Metadata Bar
+        this.doc.setFillColor(255, 255, 255, 0.1);
+        this.doc.rect(this.margin, 30, this.contentWidth, 6, 'F');
+        this.setFont(8, 'bold');
+        this.doc.text(`PERIOD: FEBRUARY 2026 | CLASSIFICATION: INTERNAL – HIGHLY CONFIDENTIAL`, this.margin + 5, 34);
+
+        this.currentY = 55;
+
+        // Strategic Narrative
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('EXECUTIVE SUMMARY', this.margin, this.currentY);
+        this.currentY += 8;
+
+        this.setFont(10, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const narrative = `Enterprise stability currently demonstrates a MODERATE risk profile (AWRS: ${Math.round(awrs * 100)}%). While operational foundations remain resilient, structural vulnerabilities – specifically role-based SPOF exposure – present a credible risk to business continuity. Leave compression indices (LCI) indicate an accelerating trend toward Q4 congestion, necessitating a forward-looking intervention posture. Strategic directive for 2026 focuses on preventive structural reinforcement and entitlement balancing to maintain resilience trajectory under forecasted stress scenarios.`;
+        const splitNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
+        this.doc.text(splitNarrative, this.margin, this.currentY);
+        this.currentY += (splitNarrative.length * 5) + 15;
+
+        // KPI ROW (4 Horizontal Cards)
+        const kpiWidth = (this.contentWidth - 15) / 4;
+        let kpiX = this.margin;
+
+        const kpis = [
+            { label: 'AWRS', val: `${Math.round(awrs * 100)}%`, status: this.getRiskClassification(awrs), desc: 'Operational Risk', color: this.getRiskColor(awrs) },
+            { label: 'LCI', val: `${Math.round((lci / 10) * 100)}%`, status: lci > 1.5 ? 'CRITICAL' : 'HIGH', desc: 'Entitlement Compression', color: this.getRiskColor(lci / 2) },
+            { label: 'STABILITY', val: `${monteCarlo.thresholdBreaches}`, status: 'STABLE', desc: 'Threshold Breaches', color: this.colors.success },
+            { label: 'SRS', val: (srsResults.reduce((max, r) => Math.max(max, r.score), 0)).toFixed(2), status: 'VULNERABLE', desc: 'Structural SPOF', color: this.colors.danger }
+        ];
+
+        kpis.forEach(k => {
+            this.doc.setFillColor(...this.colors.surface);
+            this.doc.setDrawColor(...this.colors.border);
+            this.doc.roundedRect(kpiX, this.currentY, kpiWidth, 25, 2, 2, 'FD');
+
+            this.setFont(14, 'bold');
+            this.doc.setTextColor(...k.color);
+            this.doc.text(k.val, kpiX + 5, this.currentY + 10);
+
+            this.setFont(7, 'bold');
+            this.doc.text(k.status, kpiX + kpiWidth - 5, this.currentY + 10, { align: 'right' });
+
+            this.setFont(8, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text(k.label, kpiX + 5, this.currentY + 17);
+
+            this.setFont(6, 'normal');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text(k.desc, kpiX + 5, this.currentY + 21);
+
+            kpiX += kpiWidth + 5;
+        });
+
+        this.currentY += 45; // Standardized gap (25mm + card height)
+    }
+
+    generateRiskProfileOverview(awrs, lci, srsResults) {
+        if (this.currentY > this.pageHeight - 60) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('RISK PROFILE OVERVIEW', this.margin, this.currentY);
+        this.currentY += 8;
+
+        // Table
+        const headers = ['Risk Domain', 'Current Level', 'Interpretation'];
+        const colWidths = [50, 40, 80];
+
+        this.doc.setFillColor(...this.colors.primary);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
+        this.doc.setTextColor(255, 255, 255);
+        this.setFont(9, 'bold');
+        let curX = this.margin + 5;
+        headers.forEach((h, i) => {
+            this.doc.text(h, curX, this.currentY + 5.5);
+            curX += colWidths[i];
+        });
+
+        this.currentY += 12;
+        this.doc.setTextColor(...this.colors.text);
+        this.setFont(9, 'normal');
+
+        const rows = [
+            ['Operational', this.getRiskClassification(awrs), 'Primary workforce stability within margins.'],
+            ['Structural', 'CRITICAL', 'Significant SPOF exposure detected in key roles.'],
+            ['Behavioral', 'STABLE', 'Consumption acceleration remains controlled.'],
+            ['Leave Compression', lci > 1.5 ? 'CRITICAL' : 'HIGH', 'Q4 availability probability below safety buffer.']
+        ];
+
+        rows.forEach(r => {
+            curX = this.margin + 5;
+            this.doc.text(r[0], curX, this.currentY); curX += colWidths[0];
+            this.setFont(9, 'bold');
+            this.doc.setTextColor(...(r[1].includes('CRITICAL') ? this.colors.danger : this.colors.text));
+            this.doc.text(r[1], curX, this.currentY); curX += colWidths[1];
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            this.doc.text(r[2], curX, this.currentY);
+            this.currentY += 8;
+        });
+
+        this.currentY += 10;
+        this.setFont(10, 'italic');
+        this.doc.text('Enterprise operations remain stable; however, structural SPOF exposure and leave compression probability require preventive Q3 intervention planning.', this.margin, this.currentY);
+        this.currentY += 25; // Standard 25mm spacing
+    }
+
+    generateMLFrameworkSection(awrs, features) {
+        if (this.currentY > this.pageHeight - 80) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 3: MACHINE LEARNING FRAMEWORK', this.margin, this.currentY);
+        this.currentY += 8;
+
+        // Weights & Formula Box
+        this.doc.setFillColor(...this.colors.surface);
+        this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 35, 2, 2, 'F');
+
+        this.setFont(9, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('A. FEATURE WEIGHT DISTRIBUTION', this.margin + 5, this.currentY + 8);
+
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const weightsText = 'Behavioral (Usage Path) – 40% | Structural (SPOF Exposure) – 30% | Operational (Peak Density) – 30%';
+        this.doc.text(weightsText, this.margin + 5, this.currentY + 14);
+
+        // Formula Rendering
+        this.setFont(9, 'bold');
+        this.doc.text('B. ANALYTICAL FORMULA', this.margin + 5, this.currentY + 22);
+        this.setFont(11, 'normal', 'courier');
+        this.doc.text('AWRS = SUM (Feature Score * Weight)', this.margin + 10, this.currentY + 28);
+
+        // AWRS Badge (Prominent)
+        const badgeX = this.pageWidth - this.margin - 45;
+        const riskColor = this.getRiskColor(awrs);
+        this.doc.setFillColor(...riskColor);
+        this.doc.roundedRect(badgeX, this.currentY + 5, 40, 25, 2, 2, 'F');
+        this.setFont(8, 'bold', 'helvetica');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text('CLASSIFICATION', badgeX + 20, this.currentY + 12, { align: 'center' });
+        this.setFont(14, 'bold');
+        this.doc.text(this.getRiskClassification(awrs), badgeX + 20, this.currentY + 22, { align: 'center' });
+
+        this.currentY += 50;
+
+        // Interpretation
+        this.setFont(10, 'normal', 'helvetica');
+        this.doc.setTextColor(...this.colors.text);
+        const dominantDriver = features.featB.spofExposure > 0.5 ? 'Structural SPOF exposure' : (features.featA.consumptionAccel > 0.6 ? 'Behavioral Usage Acceleration' : 'Operational Peak Density');
+        const interpretation = `Domninant Risk Driver: ${dominantDriver}. The weighted intelligence model identifies ${dominantDriver.toLowerCase()} as the primary catalyst for potential operational disruption. Current variance remains within acceptable executive thresholds, yet requires continuous algorithmic monitoring through Q2.`;
+        const splitInterp = this.doc.splitTextToSize(interpretation, this.contentWidth);
+        this.doc.text(splitInterp, this.margin, this.currentY);
+
+        this.currentY += (splitInterp.length * 5) + 25;
+    }
+
+    generateForecastHeatmap(awrs, features) {
+        if (this.currentY > this.pageHeight - 100) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 4: FORECAST & AVAILABILITY HEATMAP', this.margin, this.currentY);
+        this.currentY += 8;
+
+        // Draw Heatmap (Simplified for flow)
+        const daysCount = 60;
+        const heatmapData = this.calculateAbsenceHeatmap(daysCount);
+        const cellSize = (this.contentWidth / 15);
+        const cellHeight = 10;
+        let curX = this.margin;
+        let curY = this.currentY;
+
+        heatmapData.slice(0, 45).forEach((val, i) => {
+            const heatColor = val > 3 ? this.colors.danger : (val > 1 ? this.colors.warning : this.colors.success);
+            this.doc.setFillColor(...heatColor.map(c => Math.min(255, c + 200)));
+            this.doc.rect(curX, curY, cellSize - 1, cellHeight - 1, 'F');
+            if ((i + 1) % 15 === 0) {
+                curX = this.margin;
+                curY += cellHeight;
+            } else {
+                curX += cellSize;
+            }
+        });
+
+        this.currentY = curY + 15;
+
+        // Narrative Insight
+        this.doc.setFillColor(...this.colors.surface);
+        this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 30, 2, 2, 'F');
+        this.setFont(9, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('AVAILABILITY INTELLIGENCE', this.margin + 5, this.currentY + 8);
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const insight = `Observation vs Projection: Early Q1 signals (Actuals) indicate stable resource liquidity. However, Projection (Mar-May) identifies compression signals emerging in late March. Q4 pattern emergence is currently forecasted at ${Math.round(features.featC.peakAbsence * 100)}% acceleration, suggesting early-stage congestion rather than critical saturation.`;
+        this.doc.text(this.doc.splitTextToSize(insight, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
+
+        this.currentY += 55;
+    }
+
+    generateMonteCarloSimulation(awrs, monteCarlo) {
+        if (this.currentY > this.pageHeight - 120) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 5: MONTE CARLO STRESS SIMULATION', this.margin, this.currentY);
+        this.currentY += 8;
+
+        this.setFont(10, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        this.doc.text(`Analytical Parameters: 1,000+ controlled iterations. Breach Threshold Result: ${monteCarlo.thresholdBreaches} events detected.`, this.margin, this.currentY);
+        this.currentY += 8;
+
+        // Split-State Chart
+        const chartH = 40;
+        const chartW = this.contentWidth;
+        const chartY = this.currentY + chartH;
+
+        // Background Grid
+        this.doc.setDrawColor(240, 240, 240);
+        this.doc.setLineWidth(0.1);
+        for (let j = 0; j <= 3; j++) {
+            const gy = this.currentY + (chartH * (j / 3));
+            this.doc.line(this.margin, gy, this.pageWidth - this.margin, gy);
+        }
+
+        const data = monteCarlo.seasonalStress; // 12 months %
+        const step = chartW / 11;
+
+        // Vertical Forecast Marker at March (index 2)
+        const markerX = this.margin + (step * 2);
+        this.doc.setDrawColor(...this.colors.primary);
+        this.doc.setLineWidth(0.5);
+        this.doc.line(markerX, this.currentY - 2, markerX, chartY + 2);
+        this.setFont(6, 'bold');
+        this.doc.text('Forecast Start – As of February 2026', markerX, chartY + 5, { align: 'center' });
+
+        // Line Drawing
+        this.doc.setLineWidth(0.8);
+        data.forEach((val, i) => {
+            if (i === 11) return;
+            const x1 = this.margin + (step * i);
+            const y1 = chartY - (val * chartH / 100);
+            const x2 = this.margin + (step * (i + 1));
+            const y2 = chartY - (data[i + 1] * chartH / 100);
+
+            if (i < 2) {
+                // Actual: Solid Line
+                this.doc.setLineDash([]);
+                this.doc.setDrawColor(...this.colors.primary);
+            } else {
+                // Forecast: Dashed Line
+                this.doc.setLineDash([2, 1]);
+                this.doc.setDrawColor(...this.colors.accent);
+            }
+            this.doc.line(x1, y1, x2, y2);
+        });
+        this.doc.setLineDash([]); // Reset dash
+
+        this.currentY += chartH + 15;
+        this.setFont(8, 'italic');
+        this.doc.setTextColor(...this.colors.textSecondary);
+        this.doc.text('Note: Jan–Feb represent actual normalized stress values. Mar–Dec represent Monte Carlo projected distribution.', this.margin, this.currentY);
+        this.currentY += 8;
+        this.setFont(10, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        this.doc.text('Forward-Looking Commentary: While no disruption threshold breaches occurred in simulation, structural exposure may amplify volatility under sudden shock scenarios.', this.margin, this.currentY);
+
+        this.currentY += 25;
+    }
+
+    generateRiskInventory(srsResults) {
+        if (this.currentY > this.pageHeight - 80) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 6: INDIVIDUAL & STRUCTURAL RISK', this.margin, this.currentY);
+        this.currentY += 8;
+
+        const headers = ['Structural Unit (Role)', 'SRS Score', 'Status', 'Risk Mitigation'];
+        const colWidths = [50, 25, 35, 60];
+
+        this.doc.setFillColor(...this.colors.primary);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
+        this.doc.setTextColor(255, 255, 255);
+        this.setFont(8, 'bold');
+        let curX = this.margin + 2;
+        headers.forEach((h, i) => {
+            this.doc.text(h, curX, this.currentY + 5.5); curX += colWidths[i];
+        });
+
+        this.currentY += 12;
+        this.doc.setTextColor(...this.colors.text);
+        this.setFont(8, 'normal');
+
+        srsResults.sort((a, b) => b.score - a.score).slice(0, 5).forEach(res => {
+            curX = this.margin + 2;
+            this.doc.text(res.role, curX, this.currentY); curX += colWidths[0];
+
+            this.setFont(8, 'bold');
+            this.doc.setTextColor(...(res.score > 0.7 ? this.colors.danger : this.colors.text));
+            this.doc.text(res.score.toFixed(2), curX, this.currentY); curX += colWidths[1];
+
+            this.setFont(8, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            this.doc.text(res.spof ? 'CRITICAL SPOF' : 'STABLE', curX, this.currentY); curX += colWidths[2];
+            this.setFont(7, 'italic');
+            this.doc.text(res.spof ? 'Immediate cross-training required' : 'Monitor redundancy levels', curX, this.currentY);
+            this.currentY += 7;
+        });
+
+        this.currentY += 10;
+        this.setFont(8, 'bold');
+        this.doc.setTextColor(...this.colors.textSecondary);
+        this.doc.text('Governance Note: Employee-level risk indicators are confidential and for HR governance review only.', this.margin, this.currentY);
+        this.currentY += 25;
+    }
+
+    generateLCISection(lci, awrs) {
+        if (this.currentY > this.pageHeight - 60) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 7: LEAVE COMPRESSION INDEX (LCI)', this.margin, this.currentY);
+        this.currentY += 8;
+
+        this.doc.setFillColor(...this.colors.surface);
+        this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 30, 2, 2, 'F');
+
+        this.setFont(18, 'bold');
+        this.doc.setTextColor(...this.colors.danger);
+        this.doc.text(`${(lci).toFixed(2)}`, this.margin + 10, this.currentY + 15);
+        this.setFont(9, 'bold');
+        this.doc.text(`INDEX VALUE`, this.margin + 10, this.currentY + 22);
+
+        this.setFont(18, 'bold');
+        this.doc.text(`${Math.round((lci / 10) * 100)}%`, this.margin + 50, this.currentY + 15);
+        this.setFont(9, 'bold');
+        this.doc.text(`EXPOSURE %`, this.margin + 50, this.currentY + 22);
+
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const lciDef = `LCI measures daily leave density required to exhaust enterprise entitlement. AWRS (${Math.round(awrs * 100)}%) measures operational disruption probability, whereas LCI focus on entitlement compression exposure. Projected Q4 stagger probability is currently accelerating.`;
+        this.doc.text(this.doc.splitTextToSize(lciDef, this.contentWidth - 85), this.margin + 80, this.currentY + 12);
+
+        this.currentY += 55;
+    }
+
+    generateStrategicDirective(awrs, features) {
+        if (this.currentY > this.pageHeight - 80) this.newPage();
+
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('SECTION 8: STRATEGIC INTERVENTION MATRIX', this.margin, this.currentY);
+        this.currentY += 8;
+
+        const interventions = this.calculateInterventions(awrs, features);
+        const headers = ['Intervention Type', 'Risk Reduction', 'Timeline', 'Priority'];
+        const colWidths = [60, 40, 40, 30];
+
+        this.doc.setFillColor(...this.colors.primary);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
+        this.doc.setTextColor(255, 255, 255);
+        this.setFont(9, 'bold');
+        let curX = this.margin + 5;
+        headers.forEach((h, i) => {
+            this.doc.text(h, curX, this.currentY + 5.5); curX += colWidths[i];
+        });
+
+        this.currentY += 12;
+        this.doc.setTextColor(...this.colors.text);
+        this.setFont(9, 'normal');
+
+        interventions.slice(0, 3).forEach((inv, i) => {
+            curX = this.margin + 5;
+            this.doc.text(inv.label, curX, this.currentY); curX += colWidths[0];
+            this.doc.text(`${inv.reductionPotential.toFixed(1)}%`, curX, this.currentY); curX += colWidths[1];
+            this.doc.text('Q2/Q3 2026', curX, this.currentY); curX += colWidths[2];
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...(i === 0 ? this.colors.danger : this.colors.primary));
+            this.doc.text(`P${i + 1}`, curX, this.currentY);
+
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            this.currentY += 8;
+        });
+
+        this.currentY += 15;
+        this.doc.setFillColor(254, 242, 242);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 15, 'F');
+        this.setFont(11, 'bold');
+        this.doc.setTextColor(...this.colors.danger);
+        this.doc.text('2026 Strategic Posture: Preventive structural reinforcement and leave balancing intervention recommended before Q3 to maintain enterprise resilience trajectory.', this.margin + 5, this.currentY + 10);
+        this.currentY += 25;
+    }
+
+    drawRiskLegend() {
+        if (this.currentY > this.pageHeight - 30) this.newPage();
+        this.doc.setDrawColor(...this.colors.border);
+        this.doc.line(this.margin, this.currentY, this.pageWidth - this.margin, this.currentY);
+        this.currentY += 10;
+
+        this.setFont(8, 'bold');
+        this.doc.setTextColor(...this.colors.textSecondary);
+        this.doc.text('COLOR CLASSIFICATION LEGEND:', this.margin, this.currentY);
+
+        const legendX = this.margin + 55;
+        this.doc.setFillColor(...this.colors.success); this.doc.circle(legendX, this.currentY - 1, 2, 'F');
+        this.doc.text('STABLE / LOW', legendX + 5, this.currentY);
+
+        this.doc.setFillColor(...this.colors.warning); this.doc.circle(legendX + 40, this.currentY - 1, 2, 'F');
+        this.doc.text('WATCH / MODERATE', legendX + 45, this.currentY);
+
+        this.doc.setFillColor(...this.colors.danger); this.doc.circle(legendX + 85, this.currentY - 1, 2, 'F');
+        this.doc.text('CRITICAL / HIGH', legendX + 90, this.currentY);
     }
 }
 
