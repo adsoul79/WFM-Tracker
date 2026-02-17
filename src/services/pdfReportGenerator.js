@@ -1765,7 +1765,7 @@ class PDFReportGenerator {
             // Cluster Text
             const clusterText = burnoutResult.hasSignificantCluster ? "Cluster Detection Active." : "No abnormal leave clustering detected.";
 
-            const assessment = `Staff member has utilized ${Math.round(usagePercent)}% of annual entitlement. Usage ${usageNarrative}. Forecast: ${forecastNarrative}. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. ${balanceNote}. Risk Status: ${burnoutResult.level} (${burnoutResult.score}/100). ${clusterText} Recommendation: ${interventionText}`;
+            const assessment = `Staff member has utilized ${Math.round(usagePercent)}% of annual entitlement. Usage ${usageNarrative}. Forecast: ${forecastNarrative}. Personal Hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. ${balanceNote}. Risk Status: ${burnoutResult.level} (${burnoutResult.score}/100). ${clusterText} Recommendation: ${interventionText}`;
             const assessmentLines = this.doc.splitTextToSize(assessment, this.contentWidth - 10);
             this.doc.text(assessmentLines, this.margin + 5, this.currentY + 15);
 
@@ -1838,7 +1838,9 @@ class PDFReportGenerator {
                     this.setFont(8, 'normal');
                 }
 
-                this.doc.text(String(l.type).toUpperCase(), this.margin + 2, this.currentY);
+                const typeObj = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                const typeLabel = typeObj ? typeObj.name : String(l.type).replace(/_/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+                this.doc.text(typeLabel, this.margin + 2, this.currentY);
                 this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
                 this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
                 this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
