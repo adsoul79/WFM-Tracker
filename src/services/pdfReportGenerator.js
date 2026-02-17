@@ -301,26 +301,35 @@ class PDFReportGenerator {
 
     // NEW: Helper for Status Pills (Intelligence Summary)
     drawStatusPill(x, y, label, status = 'success') {
-        const pillWidth = 55;
+        const pillWidth = 53; // Slightly narrower to fit 3 in 170mm
         const pillHeight = 8;
         const color = status === 'success' ? this.colors.success : (status === 'warning' ? this.colors.warning : this.colors.danger);
+        const icon = status === 'success' ? '✔' : (status === 'warning' ? '!' : 'X');
 
         this.doc.setDrawColor(...color);
-        this.doc.setLineWidth(0.5);
+        this.doc.setLineWidth(0.4);
         this.doc.roundedRect(x, y, pillWidth, pillHeight, 4, 4, 'D');
 
         this.doc.setFillColor(...color);
-        this.doc.circle(x + 5, y + 4, 2.5, 'F');
+        this.doc.circle(x + 5, y + 4, 2.8, 'F');
 
-        // White Checkmark Mock
+        // White Icon Mock
         this.doc.setDrawColor(255, 255, 255);
         this.doc.setLineWidth(0.3);
-        this.doc.line(x + 4.2, y + 4, x + 4.8, y + 5);
-        this.doc.line(x + 4.8, y + 5, x + 5.8, y + 3.2);
+        if (status === 'success') {
+            this.doc.line(x + 4.2, y + 4, x + 4.8, y + 5);
+            this.doc.line(x + 4.8, y + 5, x + 5.8, y + 3.2);
+        } else if (status === 'warning') {
+            this.doc.line(x + 5, y + 2.5, x + 5, y + 4.5);
+            this.doc.circle(x + 5, y + 5.5, 0.2, 'FD');
+        } else {
+            this.doc.line(x + 4, y + 3, x + 6, y + 5);
+            this.doc.line(x + 6, y + 3, x + 4, y + 5);
+        }
 
         this.setFont(8, 'bold');
         this.doc.setTextColor(...this.colors.text);
-        this.doc.text(label, x + 12, y + 5.5);
+        this.doc.text(label, x + 10, y + 5.5);
     }
 
     // Helper: Draw Gauges (Manual Drawing)
@@ -1542,16 +1551,30 @@ class PDFReportGenerator {
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
             const usagePercent = Math.round((employee.used / employee.entitlement) * 100);
+
+            // Dynamic Status Logic
+            const burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
             const riskLevel = this.getRiskClassification(this.calculateIRS(employee));
-            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage requires monitoring. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage is within limits. Evaluation: ${riskLevel} Risk.`;
+
+            // Determine Pill Statuses
+            const personalStatus = personalHours > 6 ? 'danger' : (personalHours > 4 ? 'warning' : 'success');
+            const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 30 ? 'warning' : 'success');
+            const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
+
+            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usagePercent > 70 ? 'exceeds standard' : 'is well-managed'}. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage is ${personalHours > 5 ? 'near limit' : 'within limits'}. Evaluation: ${riskLevel} Risk.`;
             this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
-            this.drawStatusPill(this.margin + 5, this.currentY + 25, 'Personal Hours Limit', 'success');
-            this.drawStatusPill(this.margin + 65, this.currentY + 25, 'Burnout Risk Factor', 'success');
-            this.drawStatusPill(this.margin + 125, this.currentY + 25, 'Period Utilization', 'success');
+            // Pills Grid - Even spacing (3 pills @ 53mm each = 159mm + gaps)
+            const pillY = this.currentY + 25;
+            this.drawStatusPill(this.margin + 2, pillY, 'Personal Hours Limit', personalStatus);
+            this.drawStatusPill(this.margin + 58, pillY, 'Burnout Risk Factor', burnoutStatus);
+            this.drawStatusPill(this.margin + 114, pillY, 'Period Utilization', usageStatus);
             this.currentY += 40;
 
-            // 5. Monthly Comparison & Detail Table
+            // 5. Monthly Comparison & Detail Table - Safety check for section header
+            if (this.currentY > this.pageHeight - 60) {
+                this.newPage();
+            }
             this.setFont(11, 'bold');
             this.doc.text(`Detailed ${isYTD ? 'Yearly' : 'Monthly'} Audit`, this.margin, this.currentY);
             this.currentY += 8;
@@ -1571,20 +1594,46 @@ class PDFReportGenerator {
 
             this.doc.setTextColor(...this.colors.text);
             this.setFont(8, 'normal');
-            periodLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).slice(0, 5).forEach(l => {
+
+            // Sort and render all relevant leaves (removed slice(0, 5))
+            periodLeaves.sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate))).forEach(l => {
+                // Safety: Check if we need a new page for table rows
+                if (this.currentY > this.pageHeight - 40) {
+                    this.newPage();
+                    // Redraw Table Header on new page
+                    this.doc.setFillColor(...this.colors.primary);
+                    this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
+                    this.doc.setTextColor(255, 255, 255);
+                    this.setFont(8, 'bold');
+                    this.doc.text('Type', this.margin + 2, this.currentY + 5.5);
+                    this.doc.text('Start Date', this.margin + 45, this.currentY + 5.5);
+                    this.doc.text('End Date', this.margin + 80, this.currentY + 5.5);
+                    this.doc.text('Duration', this.margin + 110, this.currentY + 5.5);
+                    this.doc.text('Days Used', this.margin + 135, this.currentY + 5.5);
+                    this.doc.text('Status', this.margin + 155, this.currentY + 5.5);
+                    this.currentY += 12;
+                    this.doc.setTextColor(...this.colors.text);
+                    this.setFont(8, 'normal');
+                }
+
                 this.doc.text(String(l.type).toUpperCase(), this.margin + 2, this.currentY);
                 this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
                 this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
                 this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
-                this.doc.text(`${this.calculateUsedDays(l.startDate, l.endDate, employee.type)}`, this.margin + 135, this.currentY);
+                this.doc.text(`${this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd)}`, this.margin + 135, this.currentY);
                 const statusStr = String(l.status || 'Approved').toUpperCase();
                 this.doc.text(statusStr, this.margin + 155, this.currentY);
                 this.currentY += 6;
             });
-            this.currentY += 10;
+            this.currentY += 12;
+
+            // 6. AI Burnout Box (Purple Branding) - Safety check for footer overlap
+            if (this.currentY > this.pageHeight - 50) {
+                this.newPage();
+            }
 
             // 6. AI Burnout Box (Purple Branding)
-            const burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
+            // burnoutResult already calculated above for pills
             this.doc.setDrawColor(...this.colors.accent);
             this.doc.setLineWidth(0.5);
             this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'D');
