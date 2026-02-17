@@ -107,7 +107,6 @@ const Calendar = () => {
     const monthsInYear = Array.from({ length: 12 }, (_, i) => dayjs().year(selectedYear).month(i));
 
     const getLeaveColor = (leaveType) => {
-        if (leaveType === 'PERSONAL_HOURS' || leaveType === 'PERSONAL') return '#8B5CF6';
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
         return type ? type.color : '#F59E0B';
     };
