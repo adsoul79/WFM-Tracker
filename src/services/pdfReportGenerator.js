@@ -36,12 +36,13 @@ class PDFReportGenerator {
             primary: [0, 32, 96],
             accent: [128, 0, 128],
             success: [34, 197, 94],
-            warning: [245, 158, 11],
-            danger: [220, 38, 38],
-            critical: [153, 27, 27],
-            low: [22, 163, 74],
+            warning: [234, 179, 8],     // WATCH (Gold)
+            danger: [249, 115, 22],     // HIGH (Orange)
+            critical: [153, 27, 27],    // CRITICAL (Deep Red)
+            stable: [34, 197, 94],
+            watch: [234, 179, 8],
             moderate: [79, 70, 229],
-            high: [245, 158, 11],
+            high: [249, 115, 22],
             text: [30, 41, 59],
             textSecondary: [100, 116, 139],
             border: [226, 232, 240],
@@ -138,25 +139,29 @@ class PDFReportGenerator {
 
     // Helper: Draw Arc using line segments (jsPDF doesn't always have .arc)
     drawArcSegments(centerX, centerY, radius, startAngle, endAngle) {
-        const segments = 60; // Smoothness
-        const step = (endAngle - startAngle) / segments;
-
-        for (let i = 0; i < segments; i++) {
-            const angle1 = startAngle + (i * step);
-            const angle2 = startAngle + ((i + 1) * step);
-
-            const x1 = centerX + radius * Math.cos(angle1);
-            const y1 = centerY + radius * Math.sin(angle1);
-            const x2 = centerX + radius * Math.cos(angle2);
-            const y2 = centerY + radius * Math.sin(angle2);
-
-            this.doc.line(x1, y1, x2, y2);
+        const steps = 30; // Smoothness
+        for (let i = 0; i < steps; i++) {
+            const a1 = startAngle + (endAngle - startAngle) * (i / steps);
+            const a2 = startAngle + (endAngle - startAngle) * ((i + 1) / steps);
+            this.doc.line(
+                centerX + radius * Math.cos(a1), centerY + radius * Math.sin(a1),
+                centerX + radius * Math.cos(a2), centerY + radius * Math.sin(a2)
+            );
         }
+    }
+
+    // Helper: Subtle Section Divider
+    drawSectionDivider() {
+        this.currentY += 5;
+        this.doc.setDrawColor(...this.colors.border);
+        this.doc.setLineWidth(0.2);
+        this.doc.line(this.margin, this.currentY, this.pageWidth - this.margin, this.currentY);
+        this.currentY += 15; // Vertical breathing room
     }
 
     // Helper: Start New Page
     newPage() {
-        this.addFooter();
+        // Skip intermediate footers as per executive flow requirements
         this.doc.addPage();
         this.pageNumber++;
         this.currentY = this.margin;
@@ -166,16 +171,18 @@ class PDFReportGenerator {
 
     getRiskColor(score) {
         if (score >= 0.8) return this.colors.critical;
-        if (score >= 0.6) return this.colors.danger;
-        if (score >= 0.4) return this.colors.warning;
-        return this.colors.success;
+        if (score >= 0.6) return this.colors.high;
+        if (score >= 0.4) return this.colors.moderate;
+        if (score >= 0.2) return this.colors.watch;
+        return this.colors.stable;
     }
 
     getRiskClassification(score) {
         if (score >= 0.8) return 'CRITICAL';
         if (score >= 0.6) return 'HIGH';
         if (score >= 0.4) return 'MODERATE';
-        return 'LOW';
+        if (score >= 0.2) return 'WATCH';
+        return 'STABLE';
     }
 
     calculateMLFeatures() {
@@ -1518,7 +1525,6 @@ class PDFReportGenerator {
             this.currentY += 8;
 
             const trendData = [];
-            // Changed: Only show from January of the selected year onwards
             const startMonth = 0; // January
             const endMonth = selectedMonth;
 
@@ -1553,16 +1559,42 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.text);
             const usagePercent = Math.round((employee.used / employee.entitlement) * 100);
 
-            // Dynamic Status Logic
-            const burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
+            // --- YTD NORMALIZATION LOGIC ---
+            let peakMonthlyPersonal = personalHours;
+            let peakMonthlyBurnout = 0;
+
+            if (isYTD) {
+                const monthsVisited = {};
+                periodLeaves.forEach(l => {
+                    const mKey = dayjs(l.startDate).format('YYYY-MM');
+                    if (!monthsVisited[mKey]) monthsVisited[mKey] = { personal: 0, leaves: [] };
+
+                    if (String(l.type).toUpperCase().includes('PERSONAL')) {
+                        monthsVisited[mKey].personal += (Number(l.duration) || 0);
+                    }
+                    monthsVisited[mKey].leaves.push(l);
+                });
+
+                const monthlyScores = Object.keys(monthsVisited).map(mKey => {
+                    const d = dayjs(mKey + '-01');
+                    const score = this.calculateBurnoutScore(monthsVisited[mKey].leaves, d.month(), d.year(), monthsVisited[mKey].personal).score;
+                    return { personal: monthsVisited[mKey].personal, burnout: score };
+                });
+
+                peakMonthlyPersonal = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.personal)) : 0;
+                peakMonthlyBurnout = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.burnout)) : 0;
+            }
+
+            const burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 30 ? 'MODERATE' : 'LOW') }
+                : this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
             const riskLevel = this.getRiskClassification(this.calculateIRS(employee));
 
-            // Determine Pill Statuses
-            const personalStatus = personalHours > 6 ? 'danger' : (personalHours > 4 ? 'warning' : 'success');
+            // Determine Pill Statuses (Normalized to Monthly Policy)
+            const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
             const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 30 ? 'warning' : 'success');
             const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
 
-            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usagePercent > 70 ? 'exceeds standard' : 'is well-managed'}. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage is ${personalHours > 5 ? 'near limit' : 'within limits'}. Evaluation: ${riskLevel} Risk.`;
+            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usagePercent > 70 ? 'exceeds standard' : 'is well-managed'}. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. Evaluation: ${riskLevel} Risk.`;
             this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             // Pills Grid - Even spacing (3 pills @ 53mm each = 159mm + gaps)
@@ -1779,9 +1811,9 @@ class PDFReportGenerator {
         this.currentY += 35;
     }
 
-    generateStrategicOptimizer(awrs, features) {
-        this.newPage();
-        this.addTitle('SECTION 9: STRATEGIC INTERVENTION OPTIMIZER', 'AI Risk-Weighted Prioritization Matrix (P1-P4)');
+    generateStrategicDirective(awrs, features) {
+        if (this.currentY > this.pageHeight - 80) this.newPage();
+        this.addTitle('SECTION 8: STRATEGIC INTERVENTION MATRIX', 'AI Risk-Weighted Prioritization Matrix (P1-P4)');
 
         const interventions = this.calculateInterventions(awrs, features);
 
@@ -1834,31 +1866,35 @@ class PDFReportGenerator {
             const lciValue = this.calculateLCI(awrs); // LCI index e.g. 2.42
             const srsResults = this.calculateSRS();
 
-            // 1. SECTION 1: COVER + EXECUTIVE SUMMARY
+            // EXECUTIVE GOVERNANCE - PAGE 1 (Four Spaced Blocks)
+            // Block 1: Header + Block 2: KPI Row + Block 3: Risk Profile + Block 4: Strategic Statement
             this.generateRedesignedExecutiveSummary(awrs, monteCarlo, lciValue, srsResults);
 
-            // 2. SECTION 2: RISK PROFILE OVERVIEW
-            this.generateRiskProfileOverview(awrs, lciValue, srsResults);
-
-            // 3. SECTION 3: MACHINE LEARNING FRAMEWORK
+            // SECTION 3: MACHINE LEARNING FRAMEWORK
+            this.drawSectionDivider();
             this.generateMLFrameworkSection(awrs, features);
 
-            // 4. SECTION 4: FORECAST & AVAILABILITY HEATMAP
+            // SECTION 4: FORECAST & AVAILABILITY HEATMAP
+            this.drawSectionDivider();
             this.generateForecastHeatmap(awrs, features);
 
-            // 5. SECTION 5: MONTE CARLO STRESS SIMULATION
+            // SECTION 5: MONTE CARLO STRESS SIMULATION
+            this.drawSectionDivider();
             this.generateMonteCarloSimulation(awrs, monteCarlo);
 
-            // 6. SECTION 6: INDIVIDUAL & STRUCTURAL RISK
+            // SECTION 6: INDIVIDUAL & STRUCTURAL RISK
+            this.drawSectionDivider();
             this.generateRiskInventory(srsResults);
 
-            // 7. SECTION 7: LEAVE COMPRESSION INDEX (LCI)
+            // SECTION 7: LEAVE COMPRESSION INDEX (LCI)
+            this.drawSectionDivider();
             this.generateLCISection(lciValue, awrs);
 
-            // 8. SECTION 8: STRATEGIC INTERVENTION MATRIX
+            // SECTION 8: STRATEGIC INTERVENTION MATRIX
+            this.drawSectionDivider();
             this.generateStrategicDirective(awrs, features);
 
-            // Final Legend & Footer
+            // Final Legend & Footer (Classification once at bottom only for continuous flow)
             this.drawRiskLegend();
             this.addFooter();
 
@@ -1873,7 +1909,7 @@ class PDFReportGenerator {
     // --- NEW SECTION GENERATORS (Board-Ready Styles) ---
 
     generateRedesignedExecutiveSummary(awrs, monteCarlo, lci, srsResults) {
-        // Redesigned Top Header
+        // --- BLOCK 1: HEADER BLOCK ---
         this.doc.setFillColor(...this.colors.primary);
         this.doc.rect(0, 0, this.pageWidth, 40, 'F');
 
@@ -1889,30 +1925,21 @@ class PDFReportGenerator {
         this.setFont(8, 'bold');
         this.doc.text(`PERIOD: FEBRUARY 2026 | CLASSIFICATION: INTERNAL – HIGHLY CONFIDENTIAL`, this.margin + 5, 34);
 
-        this.currentY = 55;
+        this.currentY = 65; // Initial gap after header
 
-        // Strategic Narrative
-        this.setFont(12, 'bold');
-        this.doc.setTextColor(...this.colors.primary);
-        this.doc.text('EXECUTIVE SUMMARY', this.margin, this.currentY);
-        this.currentY += 8;
-
-        this.setFont(10, 'normal');
-        this.doc.setTextColor(...this.colors.text);
-        const narrative = `Enterprise stability currently demonstrates a MODERATE risk profile (AWRS: ${Math.round(awrs * 100)}%). While operational foundations remain resilient, structural vulnerabilities – specifically role-based SPOF exposure – present a credible risk to business continuity. Leave compression indices (LCI) indicate an accelerating trend toward Q4 congestion, necessitating a forward-looking intervention posture. Strategic directive for 2026 focuses on preventive structural reinforcement and entitlement balancing to maintain resilience trajectory under forecasted stress scenarios.`;
-        const splitNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
-        this.doc.text(splitNarrative, this.margin, this.currentY);
-        this.currentY += (splitNarrative.length * 5) + 15;
-
-        // KPI ROW (4 Horizontal Cards)
+        // --- BLOCK 2: KPI ROW BLOCK ---
         const kpiWidth = (this.contentWidth - 15) / 4;
         let kpiX = this.margin;
 
+        // Corrected Stability Binding & Logical Status
+        const stabilityStatus = monteCarlo.thresholdBreaches === 0 ? 'STABLE' : (monteCarlo.thresholdBreaches < 10 ? 'WATCH' : 'HIGH');
+        const srsMax = srsResults.reduce((max, r) => Math.max(max, r.score), 0);
+
         const kpis = [
             { label: 'AWRS', val: `${Math.round(awrs * 100)}%`, status: this.getRiskClassification(awrs), desc: 'Operational Risk', color: this.getRiskColor(awrs) },
-            { label: 'LCI', val: `${Math.round((lci / 10) * 100)}%`, status: lci > 1.5 ? 'CRITICAL' : 'HIGH', desc: 'Entitlement Compression', color: this.getRiskColor(lci / 2) },
-            { label: 'STABILITY', val: `${monteCarlo.thresholdBreaches}`, status: 'STABLE', desc: 'Threshold Breaches', color: this.colors.success },
-            { label: 'SRS', val: (srsResults.reduce((max, r) => Math.max(max, r.score), 0)).toFixed(2), status: 'VULNERABLE', desc: 'Structural SPOF', color: this.colors.danger }
+            { label: 'LCI', val: `${lci.toFixed(2)}`, status: lci > 1.5 ? 'CRITICAL' : 'HIGH', desc: 'Compression Index', color: this.getRiskColor(lci / 2) },
+            { label: 'STABILITY', val: `${monteCarlo.thresholdBreaches}`, status: stabilityStatus, desc: 'Threshold Breaches', color: (monteCarlo.thresholdBreaches === 0 ? this.colors.success : this.colors.warning) },
+            { label: 'SRS', val: srsMax.toFixed(2), status: this.getRiskClassification(srsMax), desc: 'Structural SPOF', color: this.getRiskColor(srsMax) }
         ];
 
         kpis.forEach(k => {
@@ -1938,19 +1965,15 @@ class PDFReportGenerator {
             kpiX += kpiWidth + 5;
         });
 
-        this.currentY += 45; // Standardized gap (25mm + card height)
-    }
+        this.currentY += 28 + 25; // 28mm (approx 100px) spacing between blocks
 
-    generateRiskProfileOverview(awrs, lci, srsResults) {
-        if (this.currentY > this.pageHeight - 60) this.newPage();
-
+        // --- BLOCK 3: RISK PROFILE OVERVIEW TABLE ---
         this.setFont(12, 'bold');
         this.doc.setTextColor(...this.colors.primary);
         this.doc.text('RISK PROFILE OVERVIEW', this.margin, this.currentY);
         this.currentY += 8;
 
-        // Table
-        const headers = ['Risk Domain', 'Current Level', 'Interpretation'];
+        const tableHeaders = ['Risk Domain', 'Current Level', 'Interpretation'];
         const colWidths = [50, 40, 80];
 
         this.doc.setFillColor(...this.colors.primary);
@@ -1958,7 +1981,7 @@ class PDFReportGenerator {
         this.doc.setTextColor(255, 255, 255);
         this.setFont(9, 'bold');
         let curX = this.margin + 5;
-        headers.forEach((h, i) => {
+        tableHeaders.forEach((h, i) => {
             this.doc.text(h, curX, this.currentY + 5.5);
             curX += colWidths[i];
         });
@@ -1968,28 +1991,42 @@ class PDFReportGenerator {
         this.setFont(9, 'normal');
 
         const rows = [
-            ['Operational', this.getRiskClassification(awrs), 'Primary workforce stability within margins.'],
-            ['Structural', 'CRITICAL', 'Significant SPOF exposure detected in key roles.'],
-            ['Behavioral', 'STABLE', 'Consumption acceleration remains controlled.'],
-            ['Leave Compression', lci > 1.5 ? 'CRITICAL' : 'HIGH', 'Q4 availability probability below safety buffer.']
+            ['Operational (AWRS)', this.getRiskClassification(awrs), 'Primary workforce stability within forecasted margins.'],
+            ['Structural (SRS)', this.getRiskClassification(srsMax), 'SPOF exposure detected in key technical roles.'],
+            ['Behavioral', 'STABLE', 'Consumption acceleration remains within historical safety buffer.'],
+            ['Leave Compression', lci > 1.5 ? 'CRITICAL' : 'HIGH', 'Q4 availability probability necessitates immediate redistribution.']
         ];
 
-        rows.forEach(r => {
-            curX = this.margin + 5;
-            this.doc.text(r[0], curX, this.currentY); curX += colWidths[0];
+        rows.forEach(row => {
+            let rX = this.margin + 5;
+            this.doc.text(row[0], rX, this.currentY); rX += colWidths[0];
+
+            // Color-coded classification in table
+            const score = row[1] === 'CRITICAL' ? 0.9 : (row[1] === 'HIGH' ? 0.7 : (row[1] === 'MODERATE' ? 0.5 : (row[1] === 'WATCH' ? 0.3 : 0.1)));
+            this.doc.setTextColor(...this.getRiskColor(score));
             this.setFont(9, 'bold');
-            this.doc.setTextColor(...(r[1].includes('CRITICAL') ? this.colors.danger : this.colors.text));
-            this.doc.text(r[1], curX, this.currentY); curX += colWidths[1];
-            this.setFont(9, 'normal');
+            this.doc.text(row[1], rX, this.currentY); rX += colWidths[1];
+
             this.doc.setTextColor(...this.colors.text);
-            this.doc.text(r[2], curX, this.currentY);
+            this.setFont(9, 'normal');
+            this.doc.text(row[2], rX, this.currentY);
             this.currentY += 8;
         });
 
-        this.currentY += 10;
-        this.setFont(10, 'italic');
-        this.doc.text('Enterprise operations remain stable; however, structural SPOF exposure and leave compression probability require preventive Q3 intervention planning.', this.margin, this.currentY);
-        this.currentY += 25; // Standard 25mm spacing
+        this.currentY += 28; // 28mm (approx 100px) spacing between blocks
+
+        // --- BLOCK 4: CONSOLIDATED STRATEGIC STATEMENT ---
+        this.setFont(12, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('CONSOLIDATED STRATEGIC STATEMENT', this.margin, this.currentY);
+        this.currentY += 8;
+
+        this.setFont(10, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const narrative = `Enterprise stability demonstrates a ${this.getRiskClassification(awrs).toLowerCase()} risk profile (AWRS: ${Math.round(awrs * 100)}%). While operational foundations remain resilient, structural vulnerabilities – specifically role-based SPOF exposure – present a credible risk to business continuity. Leave compression indices (LCI) indicate an accelerating trend toward Q4 congestion, necessitating a forward-looking intervention posture. Strategic directive for 2026 focuses on preventive structural reinforcement and entitlement balancing to maintain resilience trajectory under forecasted stress scenarios. This intelligence briefing serves as a mandatory decision-support document for board-level risk mitigation planning.`;
+        const splitNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
+        this.doc.text(splitNarrative, this.margin, this.currentY);
+        this.currentY += (splitNarrative.length * 5) + 20;
     }
 
     generateMLFrameworkSection(awrs, features) {
@@ -2016,8 +2053,8 @@ class PDFReportGenerator {
         // Formula Rendering
         this.setFont(9, 'bold');
         this.doc.text('B. ANALYTICAL FORMULA', this.margin + 5, this.currentY + 22);
-        this.setFont(11, 'normal', 'courier');
-        this.doc.text('AWRS = SUM (Feature Score * Weight)', this.margin + 10, this.currentY + 28);
+        this.setFont(11, 'bold');
+        this.doc.text('AWRS = Σ (Feature Score × Weight)', this.margin + 10, this.currentY + 28);
 
         // AWRS Badge (Prominent)
         const badgeX = this.pageWidth - this.margin - 45;
@@ -2060,8 +2097,10 @@ class PDFReportGenerator {
         let curY = this.currentY;
 
         heatmapData.slice(0, 45).forEach((val, i) => {
-            const heatColor = val > 3 ? this.colors.danger : (val > 1 ? this.colors.warning : this.colors.success);
-            this.doc.setFillColor(...heatColor.map(c => Math.min(255, c + 200)));
+            // Standardized Heatmap Colors (Density based)
+            const density = val / Math.max(1, this.data.employees.length);
+            const heatColor = this.getRiskColor(density * 2); // Amplify for visual clarity
+            this.doc.setFillColor(...heatColor.map(c => Math.min(255, c + 200))); // Glassmorphism lighter variant
             this.doc.rect(curX, curY, cellSize - 1, cellHeight - 1, 'F');
             if ((i + 1) % 15 === 0) {
                 curX = this.margin;
@@ -2095,12 +2134,36 @@ class PDFReportGenerator {
         this.doc.text('SECTION 5: MONTE CARLO STRESS SIMULATION', this.margin, this.currentY);
         this.currentY += 8;
 
-        this.setFont(10, 'normal');
-        this.doc.setTextColor(...this.colors.text);
-        this.doc.text(`Analytical Parameters: 1,000+ controlled iterations. Breach Threshold Result: ${monteCarlo.thresholdBreaches} events detected.`, this.margin, this.currentY);
+        // Block A: Simulation Parameters Box
+        this.doc.setFillColor(...this.colors.surface);
+        this.doc.setDrawColor(...this.colors.primary);
+        this.doc.setLineWidth(0.3);
+        this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 18, 2, 2, 'FD');
+
+        const params = [
+            { label: 'Iterations', val: '1,000+' },
+            { label: 'Risk Threshold', val: '0.80' },
+            { label: 'Breach Events', val: `${monteCarlo.thresholdBreaches || 0}` }
+        ];
+
+        let paramX = this.margin + 10;
+        params.forEach(p => {
+            this.setFont(7, 'bold');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text(p.label.toUpperCase(), paramX, this.currentY + 6);
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text(p.val, paramX, this.currentY + 12);
+            paramX += 55;
+        });
+        this.currentY += 25;
+
+        // Block B: Stress Distribution Chart
+        this.setFont(10, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('A. SEASONAL STRESS DISTRIBUTION', this.margin, this.currentY);
         this.currentY += 8;
 
-        // Split-State Chart
         const chartH = 40;
         const chartW = this.contentWidth;
         const chartY = this.currentY + chartH;
@@ -2113,19 +2176,19 @@ class PDFReportGenerator {
             this.doc.line(this.margin, gy, this.pageWidth - this.margin, gy);
         }
 
-        const data = monteCarlo.seasonalStress; // 12 months %
+        const data = monteCarlo.seasonalStress;
         const step = chartW / 11;
 
         // Vertical Forecast Marker at March (index 2)
         const markerX = this.margin + (step * 2);
         this.doc.setDrawColor(...this.colors.primary);
-        this.doc.setLineWidth(0.5);
+        this.doc.setLineWidth(1);
         this.doc.line(markerX, this.currentY - 2, markerX, chartY + 2);
-        this.setFont(6, 'bold');
-        this.doc.text('Forecast Start – As of February 2026', markerX, chartY + 5, { align: 'center' });
+        this.setFont(7, 'bold');
+        this.doc.text('Forecast Start – As of February 2026', markerX, chartY + 7, { align: 'center' });
 
-        // Line Drawing
-        this.doc.setLineWidth(0.8);
+        // Chart Drawing
+        this.doc.setLineWidth(1);
         data.forEach((val, i) => {
             if (i === 11) return;
             const x1 = this.margin + (step * i);
@@ -2139,7 +2202,7 @@ class PDFReportGenerator {
                 this.doc.setDrawColor(...this.colors.primary);
             } else {
                 // Forecast: Dashed Line
-                this.doc.setLineDash([2, 1]);
+                this.doc.setLineDash([2, 2]);
                 this.doc.setDrawColor(...this.colors.accent);
             }
             this.doc.line(x1, y1, x2, y2);
@@ -2147,15 +2210,22 @@ class PDFReportGenerator {
         this.doc.setLineDash([]); // Reset dash
 
         this.currentY += chartH + 15;
-        this.setFont(8, 'italic');
-        this.doc.setTextColor(...this.colors.textSecondary);
-        this.doc.text('Note: Jan–Feb represent actual normalized stress values. Mar–Dec represent Monte Carlo projected distribution.', this.margin, this.currentY);
-        this.currentY += 8;
-        this.setFont(10, 'normal');
-        this.doc.setTextColor(...this.colors.text);
-        this.doc.text('Forward-Looking Commentary: While no disruption threshold breaches occurred in simulation, structural exposure may amplify volatility under sudden shock scenarios.', this.margin, this.currentY);
 
-        this.currentY += 25;
+        // Block C: Interpretation Box
+        this.doc.setFillColor(...this.colors.surface);
+        this.doc.setDrawColor(...this.colors.border);
+        this.doc.rect(this.margin, this.currentY, this.contentWidth, 20, 'FD');
+
+        this.setFont(9, 'bold');
+        this.doc.setTextColor(...this.colors.primary);
+        this.doc.text('EXECUTIVE COMMENTARY:', this.margin + 5, this.currentY + 8);
+
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(...this.colors.text);
+        const commentary = `Monte Carlo simulation identifies ${monteCarlo.thresholdBreaches > 0 ? 'active' : 'no immediate'} disruption threshold breaches under current policy parameters. While baseline stability is maintained, the stress distribution highlights significant Q4 volatility (indices > 40%) that necessitates early cross-training and redundancy planning. Jan-Feb values reflect actual operational data.`;
+        this.doc.text(this.doc.splitTextToSize(commentary, this.contentWidth - 10), this.margin + 5, this.currentY + 14);
+
+        this.currentY += 35;
     }
 
     generateRiskInventory(srsResults) {
@@ -2187,14 +2257,18 @@ class PDFReportGenerator {
             this.doc.text(res.role, curX, this.currentY); curX += colWidths[0];
 
             this.setFont(8, 'bold');
-            this.doc.setTextColor(...(res.score > 0.7 ? this.colors.danger : this.colors.text));
+            this.doc.setTextColor(...(this.getRiskColor(res.score)));
             this.doc.text(res.score.toFixed(2), curX, this.currentY); curX += colWidths[1];
 
-            this.setFont(8, 'normal');
-            this.doc.setTextColor(...this.colors.text);
-            this.doc.text(res.spof ? 'CRITICAL SPOF' : 'STABLE', curX, this.currentY); curX += colWidths[2];
+            this.setFont(8, 'bold');
+            const classification = this.getRiskClassification(res.score);
+            this.doc.setTextColor(...this.getRiskColor(res.score));
+            this.doc.text(classification, curX, this.currentY); curX += colWidths[2];
+
             this.setFont(7, 'italic');
-            this.doc.text(res.spof ? 'Immediate cross-training required' : 'Monitor redundancy levels', curX, this.currentY);
+            this.doc.setTextColor(...this.colors.textSecondary);
+            const mitigation = res.score >= 0.6 ? 'Immediate cross-training required' : (res.score >= 0.4 ? 'Strategic redundancy planning' : 'Standard capacity monitoring');
+            this.doc.text(mitigation, curX, this.currentY);
             this.currentY += 7;
         });
 
@@ -2223,13 +2297,16 @@ class PDFReportGenerator {
         this.doc.text(`INDEX VALUE`, this.margin + 10, this.currentY + 22);
 
         this.setFont(18, 'bold');
-        this.doc.text(`${Math.round((lci / 10) * 100)}%`, this.margin + 50, this.currentY + 15);
+        const exposure = Math.round((lci / 10) * 100);
+        this.doc.text(`${exposure}%`, this.margin + 50, this.currentY + 15);
         this.setFont(9, 'bold');
         this.doc.text(`EXPOSURE %`, this.margin + 50, this.currentY + 22);
 
         this.setFont(9, 'normal');
         this.doc.setTextColor(...this.colors.text);
-        const lciDef = `LCI measures daily leave density required to exhaust enterprise entitlement. AWRS (${Math.round(awrs * 100)}%) measures operational disruption probability, whereas LCI focus on entitlement compression exposure. Projected Q4 stagger probability is currently accelerating.`;
+
+        // Explicit differentiations as requested
+        const lciDef = `LCI (${lci.toFixed(2)}) corresponds to ${exposure}% projected entitlement compression exposure. AWRS measures operational disruption probability, whereas LCI focus on entitlement density risk. High LCI indicates a critical Q4 stagger requirement to prevent enterprise-wide depletion.`;
         this.doc.text(this.doc.splitTextToSize(lciDef, this.contentWidth - 85), this.margin + 80, this.currentY + 12);
 
         this.currentY += 55;
@@ -2293,15 +2370,22 @@ class PDFReportGenerator {
         this.doc.setTextColor(...this.colors.textSecondary);
         this.doc.text('COLOR CLASSIFICATION LEGEND:', this.margin, this.currentY);
 
-        const legendX = this.margin + 55;
-        this.doc.setFillColor(...this.colors.success); this.doc.circle(legendX, this.currentY - 1, 2, 'F');
-        this.doc.text('STABLE / LOW', legendX + 5, this.currentY);
+        const legendXStart = this.margin + 58;
+        const tiers = [
+            { label: 'STABLE', color: this.colors.stable },
+            { label: 'WATCH', color: this.colors.watch },
+            { label: 'MODERATE', color: this.colors.moderate },
+            { label: 'HIGH', color: this.colors.high },
+            { label: 'CRITICAL', color: this.colors.critical }
+        ];
 
-        this.doc.setFillColor(...this.colors.warning); this.doc.circle(legendX + 40, this.currentY - 1, 2, 'F');
-        this.doc.text('WATCH / MODERATE', legendX + 45, this.currentY);
-
-        this.doc.setFillColor(...this.colors.danger); this.doc.circle(legendX + 85, this.currentY - 1, 2, 'F');
-        this.doc.text('CRITICAL / HIGH', legendX + 90, this.currentY);
+        let curX = legendXStart;
+        tiers.forEach(t => {
+            this.doc.setFillColor(...t.color);
+            this.doc.circle(curX, this.currentY - 1, 1.5, 'F');
+            this.doc.text(t.label, curX + 4, this.currentY);
+            curX += 28;
+        });
     }
 }
 

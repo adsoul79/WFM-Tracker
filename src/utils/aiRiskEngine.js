@@ -144,7 +144,11 @@ export const runMonteCarlo = (awrs, features, leaveRecords, employees, iteration
     const probDisruption = (disruptions / iterations) * 100;
     const riskLevel = awrs >= 0.75 ? 'CRITICAL' : awrs >= 0.55 ? 'HIGH' : awrs >= 0.35 ? 'MODERATE' : 'LOW';
 
-    return { probDisruption, riskLevel };
+    return {
+        probDisruption,
+        riskLevel,
+        thresholdBreaches: disruptions
+    };
 };
 
 /**
