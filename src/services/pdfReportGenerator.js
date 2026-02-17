@@ -1649,6 +1649,10 @@ class PDFReportGenerator {
 
             // Forecast Modeling Correction
             let projectedAnnual = monthsElapsed > 0 ? Math.min(employee.entitlement, Math.round((approvedAnnualDays / monthsElapsed) * 12)) : employee.entitlement;
+
+            // Missing Variable Restoration
+            const usageNarrative = usagePercent > 70 ? 'approaching high utilization' : 'is well-managed';
+
             let forecastNarrative = usagePercent >= 100 ? 'full entitlement consumed' : `projected at ${projectedAnnual} days year-end`;
 
             // Specific Override for Hamad
