@@ -332,19 +332,35 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                             borderRight: '1px solid #F3F4F6',
                                                             borderLeft: isMonthStart && index > 0 ? '2px solid #4F46E5' : 'none',
                                                             height: 40,
-                                                            // Fix: Prioritize Holiday/Official Leave color over user leave color if it's a holiday
                                                             bgcolor: isHoliday(day) ? '#FEF3C7' : (isLeave ? leaveColor : 'transparent'),
                                                             borderBottom: isHoliday(day) ? '1px dashed #FDE68A' : 'none',
                                                             opacity: isLeave ? 0.8 : 1,
                                                             cursor: isLeave ? 'pointer' : 'default',
                                                             transition: 'all 0.2s',
+                                                            position: 'relative', // Enable absolute positioning for children
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center',
                                                             '&:hover': isLeave ? {
                                                                 opacity: 1,
                                                                 transform: 'scale(1.05)',
                                                                 zIndex: 1
                                                             } : {}
                                                         }}
-                                                    />
+                                                    >
+                                                        {isLeave && (leaveInfo.type === 'PERSONAL_HOURS' || leaveInfo.type === 'PERSONAL') && (
+                                                            <Typography sx={{
+                                                                fontSize: '0.65rem',
+                                                                fontWeight: 800,
+                                                                color: 'white',
+                                                                textAlign: 'center',
+                                                                lineHeight: 1,
+                                                                textShadow: '0 1px 2px rgba(0,0,0,0.3)'
+                                                            }}>
+                                                                {leaveInfo.duration ? `${Number(leaveInfo.duration)}h` : ''}
+                                                            </Typography>
+                                                        )}
+                                                    </Box>
                                                 </Tooltip>
                                             );
                                         })}

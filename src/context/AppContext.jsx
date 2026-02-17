@@ -755,7 +755,7 @@ export const AppProvider = ({ children }) => {
         setLeaveRecords(leaveRecords.filter(l => String(l.employeeId) !== String(id)));
     };
 
-    const addLeave = (employeeId, type, startDate, endDate, duration = null) => {
+    const addLeave = (employeeId, type, startDate, endDate, duration = null, startTime = null, endTime = null) => {
         const days = calculateUsedDays(startDate, endDate);
         const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
         const strEmployeeId = String(employeeId);
@@ -774,7 +774,9 @@ export const AppProvider = ({ children }) => {
             type,
             startDate,
             endDate,
-            duration, // Store duration for Personal Permission
+            duration,
+            startTime,
+            endTime,
             status,
             submissionDate,
             approvedAt

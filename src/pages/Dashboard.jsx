@@ -29,7 +29,7 @@ const Dashboard = () => {
 
     const [newEmp, setNewEmp] = useState({ name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: dayjs().format('YYYY-MM-DD') });
     const [editEmp, setEditEmp] = useState({ id: null, name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: '' });
-    const [newLeave, setNewLeave] = useState({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+    const [newLeave, setNewLeave] = useState({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '', startTime: '', endTime: '' });
     const [editLeave, setEditLeave] = useState({ id: null, type: 'Annual', startDate: '', endDate: '' });
 
     // Report Control Modal State
@@ -152,13 +152,28 @@ const Dashboard = () => {
         }
 
         if (isPersonalHours) {
-            const duration = parseFloat(newLeave.duration);
+            // Time Input Validation
+            if (!newLeave.startTime || !newLeave.endTime) {
+                alert('Please select Calculate Time First.');
+                return;
+            }
+
+            const start = dayjs(`2000-01-01 ${newLeave.startTime}`);
+            const end = dayjs(`2000-01-01 ${newLeave.endTime}`);
+
+            if (end.isSameOrBefore(start)) {
+                alert('End time must be after Start time.');
+                return;
+            }
+
+            const duration = parseFloat(end.diff(start, 'hour', true).toFixed(2));
+
             if (isNaN(duration) || duration <= 0) {
-                alert('Please enter a valid duration in hours.');
+                alert('Invalid duration calculated.');
                 return;
             }
             if (duration > 3) {
-                alert('Personal Hours cannot exceed 3 hours per day.');
+                alert(`Personal Hours cannot exceed 3 hours per day. (Selected: ${duration}h)`);
                 return;
             }
 
@@ -177,6 +192,7 @@ const Dashboard = () => {
             }
             // Personal Permission is always single day
             newLeave.endDate = newLeave.startDate;
+            newLeave.duration = String(duration);
         } else {
             // Standard Leave Validation: Ensure at least one working day if Full-Time
             const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type);
@@ -186,7 +202,7 @@ const Dashboard = () => {
             }
         }
 
-        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate, isPersonalHours ? newLeave.duration : null);
+        addLeave(selectedEmp.id, newLeave.type, newLeave.startDate, newLeave.endDate, isPersonalHours ? newLeave.duration : null, isPersonalHours ? newLeave.startTime : null, isPersonalHours ? newLeave.endTime : null);
 
         // Send Teams notification (async, non-blocking)
         try {
@@ -213,7 +229,7 @@ const Dashboard = () => {
             // Don't block UI on notification failure
         }
 
-        setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '' });
+        setNewLeave({ type: 'ANNUAL', startDate: dayjs().format('YYYY-MM-DD'), endDate: dayjs().format('YYYY-MM-DD'), duration: '', startTime: '', endTime: '' });
         setOpenAddLeave(false);
     };
 
@@ -500,16 +516,49 @@ const Dashboard = () => {
                                         onChange={(e) => setNewLeave({ ...newLeave, startDate: e.target.value })}
                                         sx={{ mb: 2 }}
                                     />
-                                    <TextField
-                                        fullWidth
-                                        label="Duration (Hours)"
-                                        margin="normal"
-                                        type="number"
-                                        inputProps={{ min: 0.5, max: 3, step: 0.5 }}
-                                        value={newLeave.duration || ''}
-                                        onChange={(e) => setNewLeave({ ...newLeave, duration: e.target.value })}
-                                        helperText="Max 3 hours per day. Monthly limit: 6 hours."
-                                    />
+                                    <Grid container spacing={2}>
+                                        <Grid item xs={6}>
+                                            <TextField
+                                                fullWidth
+                                                label="Clock From"
+                                                type="time"
+                                                InputLabelProps={{ shrink: true }}
+                                                value={newLeave.startTime}
+                                                onChange={(e) => {
+                                                    const start = e.target.value;
+                                                    const end = newLeave.endTime;
+                                                    let duration = '';
+                                                    if (start && end) {
+                                                        const diff = dayjs(`2000-01-01 ${end}`).diff(dayjs(`2000-01-01 ${start}`), 'hour', true);
+                                                        duration = diff > 0 ? diff.toFixed(1) : '';
+                                                    }
+                                                    setNewLeave({ ...newLeave, startTime: start, duration });
+                                                }}
+                                            />
+                                        </Grid>
+                                        <Grid item xs={6}>
+                                            <TextField
+                                                fullWidth
+                                                label="Clock To"
+                                                type="time"
+                                                InputLabelProps={{ shrink: true }}
+                                                value={newLeave.endTime}
+                                                onChange={(e) => {
+                                                    const end = e.target.value;
+                                                    const start = newLeave.startTime;
+                                                    let duration = '';
+                                                    if (start && end) {
+                                                        const diff = dayjs(`2000-01-01 ${end}`).diff(dayjs(`2000-01-01 ${start}`), 'hour', true);
+                                                        duration = diff > 0 ? diff.toFixed(1) : '';
+                                                    }
+                                                    setNewLeave({ ...newLeave, endTime: end, duration });
+                                                }}
+                                            />
+                                        </Grid>
+                                    </Grid>
+                                    <Typography variant="caption" color="textSecondary" sx={{ mt: 2, mb: 2, display: 'block', fontWeight: 600 }}>
+                                        Calculated Duration: {newLeave.duration ? `${newLeave.duration} Hours` : '-'} (Max 3h)
+                                    </Typography>
                                 </>
                             );
                         }
