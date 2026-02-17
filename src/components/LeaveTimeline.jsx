@@ -41,6 +41,7 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
     }, [employees, leaveRecords]);
 
     const getLeaveColor = (leaveType) => {
+        if (leaveType === 'PERSONAL_HOURS') return '#8B5CF6';
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
         return type?.color || '#F59E0B';
     };
@@ -308,9 +309,9 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                                                                 {emp.name}
                                                             </Typography>
                                                             <Typography variant="caption" sx={{ display: 'block' }}>
-                                                                {leaveType?.name || leaveInfo.type}
+                                                                {(leaveInfo.type === 'PERSONAL_HOURS' || leaveInfo.type === 'PERSONAL_HOURS') ? 'Personal Hours' : (leaveType?.name || leaveInfo.type)}
                                                             </Typography>
-                                                            {(leaveInfo.type === 'PERSONAL' || leaveInfo.type === 'Personal Permission') ? (
+                                                            {(leaveInfo.type === 'PERSONAL' || leaveInfo.type === 'Personal Permission' || leaveInfo.type === 'PERSONAL_HOURS') ? (
                                                                 <Typography variant="caption" sx={{ display: 'block' }}>
                                                                     {dayjs(leaveInfo.startDate).format('DD MMM')} - {leaveInfo.duration || 0} hours
                                                                 </Typography>
