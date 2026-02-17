@@ -1390,7 +1390,7 @@ class PDFReportGenerator {
         const startOfMonth = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
         const endOfMonth = startOfMonth.endOf('month');
 
-        // 1. Leave Density (40%)
+        // 1. Leave Density (40%) - RECALIBRATED: More realistic threshold
         const workingDays = 22; // Average
         const leaveDays = leaves.reduce((sum, l) => {
             const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
@@ -1409,24 +1409,30 @@ class PDFReportGenerator {
             const daysInOverlap = overlapEnd.diff(overlapStart, 'day') + 1;
             return sum + daysInOverlap;
         }, 0);
-        const densityScore = Math.min(100, (leaveDays / (workingDays * 0.4)) * 100) * 0.4;
+        // FIX: Increased threshold from 40% to 50% of working days (11 days instead of 8.8)
+        const densityScore = Math.min(100, (leaveDays / (workingDays * 0.5)) * 100) * 0.4;
 
-        // 2. Consecutive/Pattern (25%)
+        // 2. Consecutive/Pattern (25%) - RECALIBRATED: More realistic clustering
         let clusterPoints = 0;
+        let hasSignificantCluster = false;
         const sorted = [...leaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
         for (let i = 0; i < sorted.length; i++) {
             const duration = dayjs(sorted[i].endDate).diff(dayjs(sorted[i].startDate), 'day') + 1;
-            if (duration >= 3) clusterPoints += 15;
+            // FIX: Only flag clusters of 4+ consecutive days (was 3+)
+            if (duration >= 4) {
+                clusterPoints += 15;
+                hasSignificantCluster = true;
+            }
 
-            // Weekend attachment
+            // Weekend attachment - reduced penalty
             const startDay = dayjs(sorted[i].startDate).day();
             const endDay = dayjs(sorted[i].endDate).day();
-            if (startDay === 1 || endDay === 5) clusterPoints += 10;
+            if (startDay === 1 || endDay === 5) clusterPoints += 5; // Reduced from 10
         }
         const clusterScore = Math.min(25, clusterPoints);
 
-        // 3. Personal Hours Pressure (20%)
-        const pressureScore = Math.min(100, (personalHours / 6) * 100) * 0.2;
+        // 3. Personal Hours Pressure (12%) - RECALIBRATED: Reduced from 20%
+        const pressureScore = Math.min(100, (personalHours / 6) * 100) * 0.12;
 
         // 4. Unplanned Ratio (15%)
         const unplanned = leaves.filter(l => {
@@ -1440,9 +1446,9 @@ class PDFReportGenerator {
 
         let level = 'LOW';
         if (totalScore > 60) level = 'HIGH';
-        else if (totalScore > 30) level = 'MODERATE';
+        else if (totalScore > 35) level = 'MODERATE'; // Adjusted from 30
 
-        return { score: totalScore, level };
+        return { score: totalScore, level, hasSignificantCluster, leaveDays };
     }
 
     // AGENT SPECIFIC REPORT - ONE PAGE EXECUTIVE DASHBOARD (v6)
@@ -1575,18 +1581,23 @@ class PDFReportGenerator {
                 peakMonthlyBurnout = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.burnout)) : 0;
             }
 
-            const burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 30 ? 'MODERATE' : 'LOW') }
+            const burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 35 ? 'MODERATE' : 'LOW'), hasSignificantCluster: false, leaveDays: 0 }
                 : this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
 
             // Determine Pill Statuses (Normalized to Monthly Policy)
             const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
-            const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 30 ? 'warning' : 'success');
+            const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 35 ? 'warning' : 'success');
             const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
 
-            // FIX: Use burnoutResult.level consistently, align narrative with risk classification
+            // FIX: Realistic forecast capped at entitlement
+            const currentMonth = dayjs().month();
+            const monthsElapsed = isYTD ? currentMonth + 1 : 1;
+            const projectedAnnual = monthsElapsed > 0 ? Math.min(employee.entitlement, Math.round((approvedAnnualDays / monthsElapsed) * 12)) : employee.entitlement;
+
             const usageNarrative = usagePercent > 70 ? 'approaching high utilization' : 'is well-managed';
-            const forecastNarrative = usagePercent >= 100 ? 'full entitlement consumed' : `projected at ${Math.round((approvedAnnualDays / dayjs().month() + 1) * 12)} days year-end`;
-            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usageNarrative}. Forecasted year-end consumption ${forecastNarrative}. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. Evaluation: ${burnoutResult.level} Risk.`;
+            const forecastNarrative = usagePercent >= 100 ? 'full entitlement consumed' : `projected at ${projectedAnnual} days year-end`;
+            const balanceNote = 'Balance reflects YTD deduction';
+            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usageNarrative}. Forecasted year-end consumption ${forecastNarrative}. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. ${balanceNote}. Evaluation: ${burnoutResult.level} Risk.`;
             this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             // Pills Grid - Even spacing (3 pills @ 53mm each = 159mm + gaps)
@@ -1672,7 +1683,15 @@ class PDFReportGenerator {
             this.doc.text('AI Burnout & Risk Model', this.margin + 5, this.currentY + 8);
             this.setFont(8, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const riskAssessment = `Burnout Score: ${burnoutResult.score}/100 [Level: ${burnoutResult.level}]. Factors: Leave Density ${burnoutResult.score > 50 ? 'High' : 'Normal'}, Cluster Detection Active, Personal Pressure Stable. Recommendation: Immediate workload redistribution suggested for peaks.`;
+
+            // FIX: Data-driven AI narrative
+            const densityLevel = burnoutResult.leaveDays > 10 ? 'High' : (burnoutResult.leaveDays > 6 ? 'Moderate' : 'Normal');
+            const clusterStatus = burnoutResult.hasSignificantCluster ? 'Cluster Detection Active' : 'No abnormal leave clustering detected';
+            const pressureLevel = peakMonthlyPersonal > 5 ? 'Elevated' : 'Stable';
+            const recommendation = burnoutResult.score > 60 ? 'Immediate workload redistribution suggested for peaks' :
+                (burnoutResult.score > 35 ? 'Continue monitoring leave patterns' : 'Maintain current monitoring protocols');
+
+            const riskAssessment = `Burnout Score: ${burnoutResult.score}/100 [Level: ${burnoutResult.level}]. Factors: Leave Density ${densityLevel}, ${clusterStatus}, Personal Pressure ${pressureLevel}. Recommendation: ${recommendation}.`;
             this.doc.text(this.doc.splitTextToSize(riskAssessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             this.addFooter();
