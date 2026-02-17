@@ -1557,7 +1557,22 @@ class PDFReportGenerator {
 
             this.setFont(9, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const usagePercent = Math.round((employee.used / employee.entitlement) * 100);
+
+            // FIX: Calculate utilization based on APPROVED ANNUAL LEAVE ONLY (not total used)
+            const approvedAnnualLeaves = (this.data.leaveRecords || []).filter(l => {
+                if (String(l.employeeId) !== String(employee.id)) return false;
+                if (String(l.status).toUpperCase() !== 'APPROVED') return false;
+                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                return type?.code === 'ANNUAL' && type?.isDeductible;
+            });
+
+            const approvedAnnualDays = approvedAnnualLeaves.reduce((sum, l) => {
+                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                const multiplier = type?.deductionValue || 1;
+                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type) * multiplier);
+            }, 0);
+
+            const usagePercent = Math.round((approvedAnnualDays / employee.entitlement) * 100);
 
             // --- YTD NORMALIZATION LOGIC ---
             let peakMonthlyPersonal = personalHours;
@@ -1587,14 +1602,16 @@ class PDFReportGenerator {
 
             const burnoutResult = isYTD ? { score: peakMonthlyBurnout, level: peakMonthlyBurnout > 60 ? 'HIGH' : (peakMonthlyBurnout > 30 ? 'MODERATE' : 'LOW') }
                 : this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
-            const riskLevel = this.getRiskClassification(this.calculateIRS(employee));
 
             // Determine Pill Statuses (Normalized to Monthly Policy)
             const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
             const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 30 ? 'warning' : 'success');
             const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
 
-            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usagePercent > 70 ? 'exceeds standard' : 'is well-managed'}. Forecasted year-end consumption is ${employee.entitlement} days. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. Evaluation: ${riskLevel} Risk.`;
+            // FIX: Use burnoutResult.level consistently, align narrative with risk classification
+            const usageNarrative = usagePercent > 70 ? 'approaching high utilization' : 'is well-managed';
+            const forecastNarrative = usagePercent >= 100 ? 'full entitlement consumed' : `projected at ${Math.round((approvedAnnualDays / dayjs().month() + 1) * 12)} days year-end`;
+            const assessment = `Staff member has utilized ${usagePercent}% of annual entitlement. Usage ${usageNarrative}. Forecasted year-end consumption ${forecastNarrative}. Personal hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. Evaluation: ${burnoutResult.level} Risk.`;
             this.doc.text(this.doc.splitTextToSize(assessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
 
             // Pills Grid - Even spacing (3 pills @ 53mm each = 159mm + gaps)
