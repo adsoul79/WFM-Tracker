@@ -128,12 +128,12 @@ class PDFReportGenerator {
     // Helper: Add Footer
     addFooter() {
         const footerY = this.pageHeight - 15;
-        this.setFont(8, 'normal');
+        this.setFont(8, 'bold');
         this.doc.setTextColor(...this.colors.textSecondary);
-        this.doc.text('TAWASOL - Workforce Intelligence Tracker', this.margin, footerY);
-        const periodText = this.data.reportPeriod || dayjs().format('MMMM YYYY');
-        this.doc.text(periodText, (this.pageWidth - this.doc.getTextWidth(periodText)) / 2, footerY);
-        const pageText = `Page ${this.pageNumber} | Confidential`;
+        this.doc.text('CLASSIFICATION: INTERNAL – HIGHLY CONFIDENTIAL', this.margin, footerY);
+
+        this.setFont(8, 'normal');
+        const pageText = `Page ${this.pageNumber} | Executive Decision Support Briefing`;
         this.doc.text(pageText, this.pageWidth - this.margin - this.doc.getTextWidth(pageText), footerY);
     }
 
@@ -1925,7 +1925,7 @@ class PDFReportGenerator {
         this.setFont(8, 'bold');
         this.doc.text(`PERIOD: FEBRUARY 2026 | CLASSIFICATION: INTERNAL – HIGHLY CONFIDENTIAL`, this.margin + 5, 34);
 
-        this.currentY = 65; // Initial gap after header
+        this.currentY = 75; // 28mm+ gap after header
 
         // --- BLOCK 2: KPI ROW BLOCK ---
         const kpiWidth = (this.contentWidth - 15) / 4;
@@ -2023,7 +2023,7 @@ class PDFReportGenerator {
 
         this.setFont(10, 'normal');
         this.doc.setTextColor(...this.colors.text);
-        const narrative = `Enterprise stability demonstrates a ${this.getRiskClassification(awrs).toLowerCase()} risk profile (AWRS: ${Math.round(awrs * 100)}%). While operational foundations remain resilient, structural vulnerabilities – specifically role-based SPOF exposure – present a credible risk to business continuity. Leave compression indices (LCI) indicate an accelerating trend toward Q4 congestion, necessitating a forward-looking intervention posture. Strategic directive for 2026 focuses on preventive structural reinforcement and entitlement balancing to maintain resilience trajectory under forecasted stress scenarios. This intelligence briefing serves as a mandatory decision-support document for board-level risk mitigation planning.`;
+        const narrative = `Enterprise stability demonstrates a ${this.getRiskClassification(awrs).toLowerCase()} risk profile (AWRS: ${Math.round(awrs * 100)}%). While operational foundations remain resilient, structural vulnerabilities – specifically role-based SPOF exposure – present a credible risk to business continuity. Leave compression indices (LCI) indicate an accelerating trend toward Q4 congestion. Immediate structural reinforcement and entitlement redistribution required before Q3 to preserve enterprise resilience under projected Q4 compression volatility. This intelligence briefing serves as a mandatory decision-support document for board-level risk mitigation planning.`;
         const splitNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
         this.doc.text(splitNarrative, this.margin, this.currentY);
         this.currentY += (splitNarrative.length * 5) + 20;
@@ -2073,7 +2073,7 @@ class PDFReportGenerator {
         this.setFont(10, 'normal', 'helvetica');
         this.doc.setTextColor(...this.colors.text);
         const dominantDriver = features.featB.spofExposure > 0.5 ? 'Structural SPOF exposure' : (features.featA.consumptionAccel > 0.6 ? 'Behavioral Usage Acceleration' : 'Operational Peak Density');
-        const interpretation = `Domninant Risk Driver: ${dominantDriver}. The weighted intelligence model identifies ${dominantDriver.toLowerCase()} as the primary catalyst for potential operational disruption. Current variance remains within acceptable executive thresholds, yet requires continuous algorithmic monitoring through Q2.`;
+        const interpretation = `Dominant Risk Driver: ${dominantDriver}. The weighted intelligence model identifies ${dominantDriver.toLowerCase()} as the primary catalyst for potential operational disruption. Current variance remains within acceptable executive thresholds, yet requires continuous algorithmic monitoring through Q2.`;
         const splitInterp = this.doc.splitTextToSize(interpretation, this.contentWidth);
         this.doc.text(splitInterp, this.margin, this.currentY);
 
@@ -2187,6 +2187,20 @@ class PDFReportGenerator {
         this.setFont(7, 'bold');
         this.doc.text('Forecast Start – As of February 2026', markerX, chartY + 7, { align: 'center' });
 
+        // Chart Legend
+        this.setFont(7, 'normal');
+        this.doc.setTextColor(...this.colors.textSecondary);
+        this.doc.setDrawColor(...this.colors.primary);
+        this.doc.setLineWidth(0.5);
+        this.doc.line(this.margin, chartY + 12, this.margin + 10, chartY + 12);
+        this.doc.text('Solid Line: Jan–Feb (Actual)', this.margin + 12, chartY + 13);
+
+        this.doc.setDrawColor(...this.colors.accent);
+        this.doc.setLineDash([1, 1]);
+        this.doc.line(this.margin + 60, chartY + 12, this.margin + 70, chartY + 12);
+        this.doc.text('Dashed Line: Mar–Dec (Forecast)', this.margin + 72, chartY + 13);
+        this.doc.setLineDash([]);
+
         // Chart Drawing
         this.doc.setLineWidth(1);
         data.forEach((val, i) => {
@@ -2198,7 +2212,6 @@ class PDFReportGenerator {
 
             if (i < 2) {
                 // Actual: Solid Line
-                this.doc.setLineDash([]);
                 this.doc.setDrawColor(...this.colors.primary);
             } else {
                 // Forecast: Dashed Line
@@ -2206,15 +2219,15 @@ class PDFReportGenerator {
                 this.doc.setDrawColor(...this.colors.accent);
             }
             this.doc.line(x1, y1, x2, y2);
+            this.doc.setLineDash([]);
         });
-        this.doc.setLineDash([]); // Reset dash
 
-        this.currentY += chartH + 15;
+        this.currentY += chartH + 25;
 
-        // Block C: Interpretation Box
+        // Block C: Interpretation Box (Shaded)
         this.doc.setFillColor(...this.colors.surface);
         this.doc.setDrawColor(...this.colors.border);
-        this.doc.rect(this.margin, this.currentY, this.contentWidth, 20, 'FD');
+        this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 22, 1, 1, 'FD');
 
         this.setFont(9, 'bold');
         this.doc.setTextColor(...this.colors.primary);
@@ -2222,7 +2235,7 @@ class PDFReportGenerator {
 
         this.setFont(9, 'normal');
         this.doc.setTextColor(...this.colors.text);
-        const commentary = `Monte Carlo simulation identifies ${monteCarlo.thresholdBreaches > 0 ? 'active' : 'no immediate'} disruption threshold breaches under current policy parameters. While baseline stability is maintained, the stress distribution highlights significant Q4 volatility (indices > 40%) that necessitates early cross-training and redundancy planning. Jan-Feb values reflect actual operational data.`;
+        const commentary = `Monte Carlo simulation identifies ${monteCarlo.thresholdBreaches || 0} disruption threshold breaches under current policy parameters. While baseline stability is maintained, the stress distribution highlights significant Q4 volatility (indices > 40%) that necessitates early cross-training and redundancy planning. Transition from Actual to Forecast occurs at March 2026.`;
         this.doc.text(this.doc.splitTextToSize(commentary, this.contentWidth - 10), this.margin + 5, this.currentY + 14);
 
         this.currentY += 35;
@@ -2306,7 +2319,7 @@ class PDFReportGenerator {
         this.doc.setTextColor(...this.colors.text);
 
         // Explicit differentiations as requested
-        const lciDef = `LCI (${lci.toFixed(2)}) corresponds to ${exposure}% projected entitlement compression exposure. AWRS measures operational disruption probability, whereas LCI focus on entitlement density risk. High LCI indicates a critical Q4 stagger requirement to prevent enterprise-wide depletion.`;
+        const lciDef = `LCI (${lci.toFixed(2)}) corresponds to ${exposure}% projected entitlement compression exposure. AWRS measures operational disruption probability, whereas LCI focuses on entitlement density risk. Immediate structural reinforcement and entitlement redistribution required before Q3 to preserve enterprise resilience under projected Q4 compression volatility.`;
         this.doc.text(this.doc.splitTextToSize(lciDef, this.contentWidth - 85), this.margin + 80, this.currentY + 12);
 
         this.currentY += 55;
@@ -2356,7 +2369,7 @@ class PDFReportGenerator {
         this.doc.rect(this.margin, this.currentY, this.contentWidth, 15, 'F');
         this.setFont(11, 'bold');
         this.doc.setTextColor(...this.colors.danger);
-        this.doc.text('2026 Strategic Posture: Preventive structural reinforcement and leave balancing intervention recommended before Q3 to maintain enterprise resilience trajectory.', this.margin + 5, this.currentY + 10);
+        this.doc.text('2026 Strategic Posture: Immediate structural reinforcement and entitlement redistribution required before Q3 to preserve enterprise resilience under projected Q4 compression volatility.', this.margin + 5, this.currentY + 10);
         this.currentY += 25;
     }
 
