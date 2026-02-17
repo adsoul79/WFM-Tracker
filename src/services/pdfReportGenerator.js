@@ -1683,6 +1683,7 @@ class PDFReportGenerator {
             // --- YTD NORMALIZATION LOGIC ---
             let peakMonthlyPersonal = personalHours;
             let peakMonthlyBurnout = 0;
+            let burnoutResult;
 
             if (isYTD) {
                 const monthsVisited = {};
