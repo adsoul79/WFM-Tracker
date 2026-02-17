@@ -113,7 +113,10 @@ const Calendar = () => {
 
     const getLeaveTypeName = (leaveType) => {
         const type = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leaveType);
-        return type ? type.name : leaveType;
+        if (type?.name) return type.name;
+        // Format fallback: convert PERSONAL_HOURS to Personal Hours
+        if (leaveType === 'PERSONAL_HOURS') return 'Personal Hours';
+        return leaveType;
     };
 
     // Padding for the start of the week (Monday = 1)
