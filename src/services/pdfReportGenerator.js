@@ -1530,7 +1530,8 @@ class PDFReportGenerator {
         }
 
         if (calibratedScore >= 75) level = 'HIGH';
-        else if (calibratedScore > 35) level = 'MODERATE';
+        else if (calibratedScore >= 50) level = 'MODERATE';
+        else level = 'LOW';
 
         return { score: calibratedScore, level, hasSignificantCluster: (clusterPoints > 0) || highEventCount, leaveDays };
 
@@ -1734,7 +1735,7 @@ class PDFReportGenerator {
 
             // Determine Pill Statuses (Normalized to Monthly Policy)
             const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
-            const burnoutStatus = burnoutResult.score > 60 ? 'danger' : (burnoutResult.score > 35 ? 'warning' : 'success');
+            const burnoutStatus = burnoutResult.score >= 75 ? 'danger' : (burnoutResult.score >= 50 ? 'warning' : 'success');
             const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
 
             // FIX: Realistic forecast capped at entitlement
@@ -1758,9 +1759,18 @@ class PDFReportGenerator {
 
             const balanceNote = 'Balance reflects YTD deduction';
 
-            // Narrative Alignment
-            let interventionText = "Continue monitoring leave density trend.";
-            if (burnoutResult.level === 'HIGH') interventionText = "Immediate workload redistribution suggested.";
+            // Narrative Alignment - RECALIBRATED (Strict Recommendation Mapping)
+            let interventionText = "Monitoring only.";
+
+            // Escalation criteria: Score >= 75 OR High Density OR Abnormal Clustering
+            const isDensityHigh = burnoutResult.leaveDays > 11; // 50% of working days threshold from engine
+            const hasEscalationTrigger = (burnoutResult.score >= 75) || isDensityHigh || burnoutResult.hasSignificantCluster;
+
+            if (hasEscalationTrigger) {
+                interventionText = "Immediate workload redistribution suggested.";
+            } else if (burnoutResult.level === 'MODERATE') {
+                interventionText = "Continue monitoring leave density trend. No immediate intervention required.";
+            }
 
             // Cluster Text
             const clusterText = burnoutResult.hasSignificantCluster ? "Cluster Detection Active." : "No abnormal leave clustering detected.";
