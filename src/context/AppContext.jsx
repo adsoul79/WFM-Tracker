@@ -172,6 +172,14 @@ export const AppProvider = ({ children }) => {
 
             try {
                 const isDev = import.meta.env.DEV;
+                if (isDev) {
+                    console.log('Dev Mode: Forcing Local Storage');
+                    loadFromLocalStorage();
+                    setSyncStatus('local-only');
+                    setIsLoading(false);
+                    return;
+                }
+
                 if (isDev) console.log('Checking Cloud Storage...');
 
                 setSyncStatus('syncing');
