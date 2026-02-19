@@ -869,7 +869,7 @@ class PDFReportGenerator {
             this.setFont(8, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
             this.doc.text('MONTHLY UTILIZATION TREND (DAYS USED)', this.margin, this.currentY - 2);
-            this.currentY += 5; // Minimizing gap after graph
+            this.currentY += 60; // Restored spacing to prevent overlap with Audit table
 
             // Intelligence Summary logic moved to bottom
 
@@ -927,7 +927,8 @@ class PDFReportGenerator {
                 const isFuture = dayjs(l.startDate).isAfter(today);
                 const displayStatus = (isApproved && !isFuture) ? 'Utilized' : 'Planned';
 
-                const typeName = (this.data.leaveTypes || []).find(t => t.code === l.type)?.name || l.type;
+                let typeName = (this.data.leaveTypes || []).find(t => t.code === l.type)?.name || l.type;
+                if (String(typeName).toUpperCase() === 'PERSONAL_HOURS') typeName = 'Personal Hours';
 
                 this.doc.text(this.doc.splitTextToSize(typeName, colWidths[0] - 2), auditX, this.currentY); auditX += colWidths[0];
                 this.doc.text(dayjs(l.startDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[1];
@@ -1011,8 +1012,9 @@ class PDFReportGenerator {
                 this.setFont(10, 'normal');
                 this.doc.setTextColor(...this.colors.text);
                 const diagnosticMsg = "Predictive modeling confidence limited due to low data volume. Current utilization trend does not indicate elevated leave risk.";
-                this.doc.text(diagnosticMsg, this.margin, this.currentY + 5);
-                this.currentY += 15;
+                const wrappedDiag = this.doc.splitTextToSize(diagnosticMsg, this.contentWidth);
+                this.doc.text(wrappedDiag, this.margin, this.currentY + 5);
+                this.currentY += (wrappedDiag.length * 5) + 10;
             } else {
                 const paceVal = (usedCount / (today.month() + 1)) * 12;
                 const low = Math.round(paceVal * 0.9);
