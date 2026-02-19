@@ -16,6 +16,7 @@ const AppContext = createContext();
 export const useAppContext = () => useContext(AppContext);
 
 export const AppProvider = ({ children }) => {
+    const syncLockRef = React.useRef(null);
     const [isLoading, setIsLoading] = useState(true);
     const [employees, setEmployees] = useState([]);
     const [leaveRecords, setLeaveRecords] = useState([]);
@@ -219,7 +220,15 @@ export const AppProvider = ({ children }) => {
         load();
 
         // Refresh on window focus to catch mobile updates
-        const handleFocus = () => load();
+        const handleFocus = () => {
+            // STRICT FIX: Do not auto-refresh from cloud if we just performed a manual action
+            // or if a sync is currently active.
+            if (syncLockRef.current && Date.now() - syncLockRef.current < 5000) {
+                console.log('[AppContext] Skipping focus-refresh to protect recent local changes');
+                return;
+            }
+            load();
+        };
         window.addEventListener('focus', handleFocus);
         return () => window.removeEventListener('focus', handleFocus);
     }, []);
@@ -814,6 +823,9 @@ export const AppProvider = ({ children }) => {
     const removeLeave = (id) => {
         if (!id) return;
         const strId = String(id);
+
+        // STRICT LOCK: Prevent focus-refreshes from overwriting this deletion for the next 5 seconds
+        if (syncLockRef.current !== undefined) syncLockRef.current = Date.now();
 
         setLeaveRecords(prev => {
             const updated = prev.filter(l => String(l.id) !== strId);
