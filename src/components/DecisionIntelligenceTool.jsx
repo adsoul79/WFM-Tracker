@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Paper, Typography, Box, Button, Chip, Divider, TextField, MenuItem, Tooltip, LinearProgress } from '@mui/material';
 import { Psychology, TrendingUp, CalendarMonth, Assessment, WarningAmber, Bolt } from '@mui/icons-material';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+
 import { useAppContext } from '../context/AppContext';
 import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
@@ -141,69 +141,6 @@ const DecisionIntelligenceTool = () => {
                 </Box>
             </Box>
 
-            <Divider sx={{ mb: 2 }} />
-
-            {/* Leave Type Distribution (Current Month) */}
-            <Box sx={{ mb: 3 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Assessment sx={{ fontSize: 16 }} /> Leave Type - Count of leaves
-                </Typography>
-                <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mb: 1, fontWeight: 700 }}>
-                    {dayjs().format('MMMM YYYY')}
-                </Typography>
-                <Box sx={{ height: 180, position: 'relative' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={(Array.isArray(leaveTypes) ? leaveTypes : []).map(type => ({
-                                    name: type.name,
-                                    value: leaveRecords.filter(l => {
-                                        const lStart = dayjs(l.startDate);
-                                        const lEnd = dayjs(l.endDate);
-                                        const monthStart = dayjs().startOf('month');
-                                        const monthEnd = dayjs().endOf('month');
-                                        // Check if leave overlaps with current month
-                                        return (lStart.isBefore(monthEnd) || lStart.isSame(monthEnd)) &&
-                                            (lEnd.isAfter(monthStart) || lEnd.isSame(monthStart)) &&
-                                            l.type === type.code;
-                                    }).length,
-                                    color: type.color || '#CBD5E1'
-                                })).filter(d => d.value > 0)}
-                                cx="50%"
-                                cy="100%"
-                                startAngle={180}
-                                endAngle={0}
-                                innerRadius={80}
-                                outerRadius={110}
-                                paddingAngle={5}
-                                dataKey="value"
-                            >
-                                {(Array.isArray(leaveTypes) ? leaveTypes : []).map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={entry.color || '#CBD5E1'} />
-                                ))}
-                            </Pie>
-                            <RechartsTooltip />
-                            <Legend layout="horizontal" verticalAlign="bottom" wrapperStyle={{ bottom: 0 }} />
-                        </PieChart>
-                    </ResponsiveContainer>
-                    {/* Center Label (Total) */}
-                    <Box sx={{ position: 'absolute', bottom: 0, left: '50%', transform: 'translate(-50%, -10px)', textAlign: 'center' }}>
-                        <Typography variant="h5" sx={{ fontWeight: 900, color: '#1E293B', lineHeight: 1 }}>
-                            {leaveRecords.filter(l => {
-                                const lStart = dayjs(l.startDate);
-                                const lEnd = dayjs(l.endDate);
-                                const monthStart = dayjs().startOf('month');
-                                const monthEnd = dayjs().endOf('month');
-                                return (lStart.isBefore(monthEnd) || lStart.isSame(monthEnd)) &&
-                                    (lEnd.isAfter(monthStart) || lEnd.isSame(monthStart));
-                            }).length}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#64748B' }}>Total</Typography>
-                    </Box>
-                </Box>
-            </Box>
-
-            <Divider sx={{ mb: 2 }} />
 
             {/* Impact Simulator */}
             <Box>

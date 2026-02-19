@@ -779,7 +779,6 @@ export const AppProvider = ({ children }) => {
             approvedAt
         }]);
 
-        // Trigger Teams Notification (Server-side proxy)
         if (emp) {
             fetch('/api/notify', {
                 method: 'POST',
@@ -791,13 +790,6 @@ export const AppProvider = ({ children }) => {
                     endDate
                 })
             }).catch(err => console.warn('[Teams Notify] Failed to trigger notification:', err));
-        }
-
-        if (leaveTypeObj?.isDeductible && !leaveTypeObj?.isHourly) {
-            const val = getDeductionValue(leaveTypeObj);
-            setEmployees(employees.map(e =>
-                String(e.id) === strEmployeeId ? { ...e, used: (e.used || 0) + (days * val) } : e
-            ));
         }
     };
 
@@ -819,33 +811,9 @@ export const AppProvider = ({ children }) => {
         // Note: Full recalculation of 'used' days would happen in useEffect or on-demand
     };
 
-    const removeLeave = async (id) => {
+    const removeLeave = (id) => {
         const strId = String(id);
-        const leave = leaveRecords.find(l => String(l.id) === strId);
-        if (!leave) return;
-
-        // Optimistic UI Update
         setLeaveRecords(prev => prev.filter(l => String(l.id) !== strId));
-
-        if (leave) {
-            const days = calculateUsedDays(leave.startDate, leave.endDate);
-            const leaveType = leaveTypes.find(t => t.code === leave.type);
-
-            if (leaveType?.isDeductible) {
-                const val = getDeductionValue(leaveType);
-                setEmployees(employees.map(e =>
-                    String(e.id) === String(leave.employeeId) ? { ...e, used: Math.max(0, (e.used || 0) - (days * val)) } : e
-                ));
-            }
-        }
-
-        // Persist to Cloud (if applicable)
-        try {
-            await fetch(`/api/leaves?id=${strId}`, { method: 'DELETE' });
-        } catch (error) {
-            console.error('Failed to delete leave from cloud:', error);
-            // Optional: Revert UI if needed, but for now we prioritize UI responsiveness
-        }
     };
 
     const addHoliday = (name, startDate, endDate) => {
