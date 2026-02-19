@@ -274,37 +274,37 @@ class PDFReportGenerator {
 
     // NEW: Helper for Navy Executive Header (Single Page Dashboard Style)
     drawAgentHeader(employee, settings) {
-        const headerHeight = 35;
+        const headerHeight = 45; // Increased for premium feel
         this.doc.setFillColor(0, 32, 96); // Deep Navy
         this.doc.rect(0, 0, this.pageWidth, headerHeight, 'F');
 
-        // Initials Badge
+        // Initials Badge (AZ Style) - Larger and shifted for better impact
         const nameParts = String(employee.name || 'Emp').split(' ');
         const initials = (nameParts.length > 1 ? nameParts[0][0] + nameParts[nameParts.length - 1][0] : nameParts[0].substring(0, 2)).toUpperCase();
 
         this.doc.setFillColor(128, 0, 128); // Purple Accent
-        this.doc.circle(25, 17, 10, 'F');
-        this.setFont(12, 'bold');
-        this.doc.setTextColor(255, 255, 255);
-        this.doc.text(initials, 25, 18.5, { align: 'center' });
-
-        // Title (Top Line)
-        this.setFont(18, 'bold');
-        this.doc.setTextColor(255, 255, 255);
-        this.doc.text('Leave Intelligence – Employee', 45, 14);
-
-        // Employee Name (Middle Line)
+        this.doc.circle(28, 22, 12, 'F'); // Larger Circle
         this.setFont(14, 'bold');
         this.doc.setTextColor(255, 255, 255);
-        this.doc.text(employee.name, 45, 20);
+        this.doc.text(initials, 28, 24, { align: 'center' });
 
-        // Metadata (Bottom Line)
-        this.setFont(8, 'normal');
-        this.doc.setTextColor(200, 200, 200);
+        // Title (Top Line) - Standardized Naming
+        this.setFont(18, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text('Leave Intelligence – Executive Summary', 50, 18);
+
+        // Employee Name (Stronger Hierarchy)
+        this.setFont(14, 'bold');
+        this.doc.setTextColor(255, 255, 255);
+        this.doc.text(employee.name.toUpperCase(), 50, 26);
+
+        // Metadata (Bottom Line - Refined)
+        this.setFont(9, 'normal');
+        this.doc.setTextColor(180, 180, 180);
         const generatedDate = dayjs().format('DD MMM YYYY');
         const isYTD = settings.type === 'YTD';
-        const periodText = isYTD ? `Year ${settings.year || dayjs().year()} (YTD Report)` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY');
-        this.doc.text(`${generatedDate} | Period: ${periodText}`, 45, 27);
+        const periodText = isYTD ? `2026 ANNUAL GOVERNANCE REPORT` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY').toUpperCase();
+        this.doc.text(`${generatedDate} | PERIOD: ${periodText}`, 50, 34);
 
         this.currentY = headerHeight + 15;
     }
@@ -812,12 +812,34 @@ class PDFReportGenerator {
 
             // --- SECTION 1: EXECUTIVE DASHBOARD (KPI STRIP) ---
             this.addTitle('SECTION 1: EXECUTIVE DASHBOARD');
-            const cardW = (this.contentWidth - 9) / 4;
-            this.drawProgressCard(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + cardW + 3, this.currentY, cardW, 'Used', `${usedCount.toFixed(1)}d`, 'YTD – Consumed Only', utilizationPercent, this.colors.danger);
-            this.drawProgressCard(this.margin + (cardW + 3) * 2, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'Future Approved', (plannedCount / employee.entitlement) * 100, this.colors.accent);
-            this.drawProgressCard(this.margin + (cardW + 3) * 3, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'True Remaining', (balance / employee.entitlement) * 100, this.colors.success);
-            this.currentY += 40;
+            const cardW = (this.contentWidth - 12) / 4;
+
+            // Reverting to Premium Boxed Style with Larger Typography
+            const drawBoxedKPI = (x, y, w, title, val, status, color) => {
+                this.doc.setFillColor(...this.colors.surface);
+                this.doc.setDrawColor(...this.colors.border);
+                this.doc.setLineWidth(0.3);
+                this.doc.roundedRect(x, y, w, 32, 2, 2, 'FD');
+
+                this.setFont(8, 'bold');
+                this.doc.setTextColor(...this.colors.textSecondary);
+                this.doc.text(title.toUpperCase(), x + w / 2, y + 8, { align: 'center' });
+
+                this.setFont(18, 'bold'); // Larger typography
+                this.doc.setTextColor(...this.colors.primary);
+                this.doc.text(val, x + w / 2, y + 20, { align: 'center' });
+
+                this.setFont(7, 'bold');
+                this.doc.setTextColor(...color);
+                this.doc.text(status, x + w / 2, y + 27, { align: 'center' });
+            };
+
+            drawBoxedKPI(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'ANNUAL BASE', this.colors.primary);
+            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Used', `${usedCount.toFixed(1)}d`, 'CONSUMED YTD', this.colors.danger);
+            drawBoxedKPI(this.margin + (cardW + 4) * 2, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'FUTURE FIXED', this.colors.accent);
+            drawBoxedKPI(this.margin + (cardW + 4) * 3, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'REMAINING', this.colors.success);
+
+            this.currentY += 45;
 
             // --- SECTION 2: UTILIZATION TREND & ANALYSIS ---
             this.addTitle('SECTION 2: UTILIZATION TREND & ANALYSIS');
@@ -833,17 +855,22 @@ class PDFReportGenerator {
                 trendData.push({ month: targetDate.format('MMM'), value: mUsed });
             }
 
-            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 45, trendData, this.colors.primary);
-            this.setFont(7, 'italic');
+            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 55, trendData, this.colors.primary); // Increased height from 45 to 55
+            this.setFont(8, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text('X: Months | Y: Days Used (Consumed)', this.margin + 25, this.currentY + 42);
-            this.currentY += 55;
+            this.doc.text('MONTHLY CONSUMPTION TREND (DAYS USED)', this.margin, this.currentY - 2);
+            this.currentY += 65;
 
-            // Intelligence Summary (STRICT FORMAT)
+            // Intelligence Summary (PREMIUM BOXED FORMAT)
+            const summaryH = 35;
+            this.doc.setFillColor(...this.colors.surface);
+            this.doc.setDrawColor(...this.colors.primary);
+            this.doc.setLineWidth(0.5);
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, summaryH);
+
             this.setFont(9, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('INTELLIGENCE SUMMARY', this.margin, this.currentY);
-            this.currentY += 6;
+            this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
 
             const pace = m => (usedCount / (m + 1)) * 12;
             const currentMonth = today.month();
@@ -868,8 +895,10 @@ class PDFReportGenerator {
 
             this.setFont(10, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth);
-            this.doc.text(wrappedSummary.slice(0, 6), this.margin, this.currentY);
+            const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth - 10);
+            this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
+
+            this.currentY += summaryH + 15;
 
             // Set shared recommendation for Page 2 consistency
             this.sharedRecommendation = recommendation;
@@ -940,10 +969,20 @@ class PDFReportGenerator {
 
             // --- SECTION 4: AI BURNOUT & RISK MODEL ---
             this.addTitle('SECTION 4: AI BURNOUT & RISK MODEL');
+
+            // High-Impact Score Header
+            this.doc.setFillColor(...this.colors.surface);
+            this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 18, 2, 2, 'F');
+
+            const finalColor = burnout.score >= 71 ? this.colors.danger : (burnout.score >= 41 ? this.colors.warning : this.colors.success);
+            this.setFont(16, 'bold');
+            this.doc.setTextColor(...finalColor);
+            this.doc.text(`${burnout.score}/100`, this.margin + 5, this.currentY + 12);
+
             this.setFont(11, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text(`Burnout Score: ${burnout.score}/100 [Level: ${burnout.level}]`, this.margin, this.currentY);
-            this.currentY += 10;
+            this.doc.text(`ACCUMULATED RISK LEVEL: ${burnout.level}`, this.margin + 35, this.currentY + 12);
+            this.currentY += 25;
 
             const drivers = [
                 { label: 'Leave Density', val: burnout.breakdown.density.weighted >= 15 ? 'High' : (burnout.breakdown.density.weighted >= 8 ? 'Moderate' : 'Low') },
@@ -953,28 +992,32 @@ class PDFReportGenerator {
                 { label: 'Future Leave Load', val: burnout.breakdown.future.weighted >= 15 ? 'High' : (burnout.breakdown.future.weighted >= 8 ? 'Moderate' : 'Low') }
             ];
 
-            this.setFont(9, 'normal');
+            this.setFont(9, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text('Primary Drivers:', this.margin, this.currentY);
-            this.currentY += 6;
+            this.doc.text('PRIMARY RISK DRIVERS:', this.margin, this.currentY);
+            this.currentY += 8;
 
             drivers.forEach(d => {
+                this.doc.setFillColor(...this.colors.surface);
+                this.doc.rect(this.margin, this.currentY - 4, this.contentWidth, 8, 'F');
                 this.setFont(9, 'bold');
                 this.doc.setTextColor(...this.colors.text);
-                this.doc.text(`${d.label}:`, this.margin + 5, this.currentY);
+                this.doc.text(d.label.toUpperCase(), this.margin + 5, this.currentY + 1.5);
                 this.setFont(9, 'normal');
-                this.doc.text(d.val, this.margin + 45, this.currentY);
-                this.currentY += 6;
+                this.doc.text(d.val.toUpperCase(), this.pageWidth - this.margin - 5, this.currentY + 1.5, { align: 'right' });
+                this.currentY += 10;
             });
-            this.currentY += 4;
+            this.currentY += 5;
 
-            this.setFont(9, 'bold');
+            this.setFont(10, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('Recommendation:', this.margin, this.currentY);
-            this.setFont(9, 'normal');
+            this.doc.text('STRATEGIC RECOMMENDATION:', this.margin, this.currentY);
+            this.currentY += 7;
+            this.setFont(10, 'normal');
             this.doc.setTextColor(...this.colors.text);
-            this.doc.text(this.sharedRecommendation, this.margin + 35, this.currentY);
-            this.currentY += 15;
+            const wrappedRec = this.doc.splitTextToSize(this.sharedRecommendation, this.contentWidth);
+            this.doc.text(wrappedRec, this.margin, this.currentY);
+            this.currentY += (wrappedRec.length * 6) + 10;
 
             // --- SECTION 5: FORECAST LOGIC ---
             this.addTitle('SECTION 5: FORECAST LOGIC');
