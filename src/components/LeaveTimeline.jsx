@@ -5,18 +5,20 @@ import { useAppContext } from '../context/AppContext';
 
 const LeaveTimeline = ({ employees, leaveRecords }) => {
     const { leaveTypes, isHoliday, getDeductionValue } = useAppContext();
-    const [viewMode, setViewMode] = useState('month');
+    const [viewMode, setViewMode] = useState('90days');
 
     const coverageStats = useMemo(() => {
         const total = employees.length || 1;
         const today = dayjs();
-        const monthEnd = today.add(30, 'day');
+        // Calculate based on the full 90-day strategic window by default if in 90days mode
+        const rangeDays = viewMode === '90days' ? 90 : (viewMode === 'week' ? 7 : 1);
+        const rangeEnd = today.add(rangeDays, 'day');
 
         let totalCapacityLost = 0;
         let dayCount = 0;
 
         let current = today;
-        while (current.isBefore(monthEnd)) {
+        while (current.isBefore(rangeEnd)) {
             const dailyLoss = leaveRecords.reduce((acc, l) => {
                 const s = dayjs(l.startDate);
                 const e = dayjs(l.endDate);
@@ -59,12 +61,9 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
             return [today];
         } else if (viewMode === 'week') {
             return Array.from({ length: 7 }, (_, i) => today.add(i, 'day'));
-        } else if (viewMode === '90days') {
-            // 90 days timeline
-            return Array.from({ length: 90 }, (_, i) => today.add(i, 'day'));
         } else {
-            // month - show next 30 days
-            return Array.from({ length: 30 }, (_, i) => today.add(i, 'day'));
+            // Default/Fallback: 90 days timeline
+            return Array.from({ length: 90 }, (_, i) => today.add(i, 'day'));
         }
     }, [viewMode]);
 
@@ -129,7 +128,9 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                 <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}>
                     <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', bgcolor: '#F8FAFC', px: 2, py: 0.5, borderRadius: '8px', border: '1px solid #F1F5F9' }}>
                         <Box>
-                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontWeight: 800 }}>Mtd Absence</Typography>
+                            <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontWeight: 800 }}>
+                                {viewMode === '90days' ? '90D Absence' : 'Range Absence'}
+                            </Typography>
                             <Typography variant="subtitle2" sx={{ fontWeight: 900 }}>{coverageStats.avgAway}%</Typography>
                         </Box>
                         <Divider orientation="vertical" flexItem />
@@ -146,7 +147,6 @@ const LeaveTimeline = ({ employees, leaveRecords }) => {
                     >
                         <ToggleButton value="day">Day</ToggleButton>
                         <ToggleButton value="week">Week</ToggleButton>
-                        <ToggleButton value="month">30 Days</ToggleButton>
                         <ToggleButton value="90days">90 Days</ToggleButton>
                     </ToggleButtonGroup>
                 </Box>

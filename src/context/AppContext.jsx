@@ -812,14 +812,18 @@ export const AppProvider = ({ children }) => {
     };
 
     const removeLeave = (id) => {
+        if (!id) return;
         const strId = String(id);
-        const updatedRecords = leaveRecords.filter(l => String(l.id) !== strId);
-        setLeaveRecords(updatedRecords);
 
-        // Final Strict Persistence: Ensure LocalStorage is updated immediately 
-        // to prevent record reappearance on instant refresh.
-        localStorage.setItem('leaveRecords', JSON.stringify(updatedRecords));
-        console.log(`[AppContext] Strictly removed leave: ${strId}`);
+        setLeaveRecords(prev => {
+            const updated = prev.filter(l => String(l.id) !== strId);
+            // Strict immediate persistence to LocalStorage
+            localStorage.setItem('leaveRecords', JSON.stringify(updated));
+            return updated;
+        });
+
+        // The global sync useEffect will pick up the change and update the KV cloud.
+        console.info(`[AppContext] Strictly removed leave: ${strId}. Syncing to cloud...`);
     };
 
     const addHoliday = (name, startDate, endDate) => {

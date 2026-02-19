@@ -26,6 +26,7 @@ const Dashboard = () => {
     const [openEditLeave, setOpenEditLeave] = useState(false);
     const [openHistory, setOpenHistory] = useState(false);
     const [selectedEmp, setSelectedEmp] = useState(null);
+    const [visibleEmployees, setVisibleEmployees] = useState(5);
 
     const [newEmp, setNewEmp] = useState({ name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: dayjs().format('YYYY-MM-DD') });
     const [editEmp, setEditEmp] = useState({ id: null, name: '', entitlement: 30, type: 'Full-Time', workPattern: '5-day', status: 'Active', joinDate: '' });
@@ -404,8 +405,8 @@ const Dashboard = () => {
                             )}
                         </Box>
                         <Grid container spacing={3}>
-                            {(Array.isArray(employees) ? employees : []).map(emp => (
-                                <Grid item xs={12} sm={6} md={4} key={emp.id}>
+                            {(Array.isArray(employees) ? employees : []).slice(0, visibleEmployees).map(emp => (
+                                <Grid item xs={12} sm={6} md={2.4} key={emp.id}>
                                     <EmployeeCard
                                         employee={emp}
                                         leaveRecords={leaveRecords}
@@ -429,6 +430,18 @@ const Dashboard = () => {
                                 </Grid>
                             ))}
                         </Grid>
+
+                        {employees.length > visibleEmployees && (
+                            <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
+                                <Button
+                                    variant="outlined"
+                                    onClick={() => setVisibleEmployees(prev => prev + 5)}
+                                    sx={{ borderRadius: '8px', px: 4, fontWeight: 700 }}
+                                >
+                                    Load Next 5 Employees
+                                </Button>
+                            </Box>
+                        )}
                     </Box>
                 </Grid>
 
