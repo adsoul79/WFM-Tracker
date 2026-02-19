@@ -813,7 +813,13 @@ export const AppProvider = ({ children }) => {
 
     const removeLeave = (id) => {
         const strId = String(id);
-        setLeaveRecords(prev => prev.filter(l => String(l.id) !== strId));
+        const updatedRecords = leaveRecords.filter(l => String(l.id) !== strId);
+        setLeaveRecords(updatedRecords);
+
+        // Final Strict Persistence: Ensure LocalStorage is updated immediately 
+        // to prevent record reappearance on instant refresh.
+        localStorage.setItem('leaveRecords', JSON.stringify(updatedRecords));
+        console.log(`[AppContext] Strictly removed leave: ${strId}`);
     };
 
     const addHoliday = (name, startDate, endDate) => {

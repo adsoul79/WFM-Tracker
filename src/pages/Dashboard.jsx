@@ -14,7 +14,7 @@ import { useAppContext } from '../context/AppContext';
 import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
 import PDFReportGenerator from '../services/pdfReportGenerator';
-import DecisionIntelligenceTool from '../components/DecisionIntelligenceTool';
+
 // Analytics removed
 
 const Dashboard = () => {
@@ -306,7 +306,7 @@ const Dashboard = () => {
         <Box>
 
             <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} md={8}>
+                <Grid item xs={12} md={12}>
                     <Box sx={{ pb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <Box>
                             <Typography variant="h4" color="textPrimary" sx={{ fontWeight: 800, mb: 0.5 }}>TAWASOL Intelligence Tracker</Typography>
@@ -432,11 +432,7 @@ const Dashboard = () => {
                     </Box>
                 </Grid>
 
-                <Grid item xs={12} md={4}>
-                    <Box sx={{ position: 'sticky', top: 24 }}>
-                        <DecisionIntelligenceTool />
-                    </Box>
-                </Grid>
+
             </Grid>
 
             {/* Dialogs */}
