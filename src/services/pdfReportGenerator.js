@@ -869,16 +869,18 @@ class PDFReportGenerator {
             this.setFont(8, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
             this.doc.text('MONTHLY UTILIZATION TREND (DAYS USED)', this.margin, this.currentY - 2);
-            this.currentY += 65;
+            this.currentY += 5; // Minimizing gap after graph
 
             // Intelligence Summary logic moved to bottom
 
             // Set shared recommendation for Page 2 consistency
             this.sharedRecommendation = recommendation;
 
-            // Page 2 Trigger
-            this.newPage();
-            this.drawAgentHeader(employee, settings);
+            if (this.currentY > this.pageHeight - 60) {
+                this.newPage();
+            } else {
+                this.currentY += 5;
+            }
 
             // --- DETAILED YEARLY AUDIT ---
             this.addTitle('DETAILED YEARLY AUDIT');
@@ -917,10 +919,8 @@ class PDFReportGenerator {
             this.setFont(8, 'normal');
             this.doc.setTextColor(...this.colors.text);
             sortedLeaves.slice(0, 15).forEach(l => { // Limit to 15 for page fit
-                if (this.currentY > this.pageHeight - 30) {
+                if (this.currentY > this.pageHeight - 20) {
                     this.newPage();
-                    this.drawAgentHeader(employee, settings);
-                    this.currentY += 10;
                 }
                 auditX = this.margin + 2;
                 const isApproved = String(l.status).toUpperCase() === 'APPROVED';
@@ -985,7 +985,7 @@ class PDFReportGenerator {
                 this.doc.setTextColor(...this.colors.text);
                 this.doc.text(d.label.toUpperCase(), this.margin + 5, this.currentY + 1.5);
                 this.setFont(9, 'normal');
-                this.doc.text(d.val.toUpperCase(), this.pageWidth - this.margin - 5, this.currentY + 1.5, { align: 'right' });
+                this.doc.text(d.val.toUpperCase(), this.pageWidth - this.margin - 2, this.currentY + 1.5, { align: 'right' });
                 this.currentY += 10;
             });
             this.currentY += 5;
@@ -1011,7 +1011,7 @@ class PDFReportGenerator {
                 this.setFont(10, 'normal');
                 this.doc.setTextColor(...this.colors.text);
                 const diagnosticMsg = "Predictive modeling confidence limited due to low data volume. Current utilization trend does not indicate elevated leave risk.";
-                this.doc.text(diagnosticMsg, this.margin, this.currentY + 4);
+                this.doc.text(diagnosticMsg, this.margin, this.currentY + 5);
                 this.currentY += 15;
             } else {
                 const paceVal = (usedCount / (today.month() + 1)) * 12;
@@ -1032,7 +1032,7 @@ class PDFReportGenerator {
 
             // --- EXECUTIVE INTELLIGENCE ADVISORY (BOTTOM OF REPORT) ---
             const summaryH = 40;
-            if (this.currentY > this.pageHeight - summaryH - 30) this.newPage();
+            if (this.currentY > this.pageHeight - summaryH - 10) this.newPage();
 
             this.doc.setFillColor(...this.colors.surface);
             this.doc.setDrawColor(...this.colors.primary);
