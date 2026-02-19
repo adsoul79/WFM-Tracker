@@ -291,9 +291,9 @@ class PDFReportGenerator {
         // Title (Top Line)
         this.setFont(18, 'bold');
         this.doc.setTextColor(255, 255, 255);
-        this.doc.text('Leave Intelligence Employee', 45, 14);
+        this.doc.text('Leave Intelligence – Employee', 45, 14);
 
-        // Employee Name (Middle Line - Vertical Alignment)
+        // Employee Name (Middle Line)
         this.setFont(14, 'bold');
         this.doc.setTextColor(255, 255, 255);
         this.doc.text(employee.name, 45, 20);
@@ -303,8 +303,8 @@ class PDFReportGenerator {
         this.doc.setTextColor(200, 200, 200);
         const generatedDate = dayjs().format('DD MMM YYYY');
         const isYTD = settings.type === 'YTD';
-        const periodText = isYTD ? `Year ${settings.year || dayjs().year()}` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY');
-        this.doc.text(`Generated: ${generatedDate} | Period: ${periodText} (${isYTD ? 'YTD' : 'Monthly'} Report)`, 45, 27);
+        const periodText = isYTD ? `Year ${settings.year || dayjs().year()} (YTD Report)` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY');
+        this.doc.text(`${generatedDate} | Period: ${periodText}`, 45, 27);
 
         this.currentY = headerHeight + 15;
     }
@@ -810,131 +810,191 @@ class PDFReportGenerator {
             // --- 1. EXECUTIVE HEADER ---
             this.drawAgentHeader(employee, settings);
 
-            // --- SECTION 1: EXECUTIVE SUMMARY ---
-            this.addTitle('SECTION 1: EXECUTIVE SUMMARY');
-            this.setFont(10, 'normal');
-            this.doc.setTextColor(...this.colors.text);
-
-            let summaryText = `Analysis of ${employee.name}'s leave patterns indicates a utilization rate of ${utilizationPercent.toFixed(1)}% against an entitlement of ${employee.entitlement} days. `;
-            summaryText += `Currently, ${usedCount.toFixed(1)} days have been consumed, with ${plannedCount.toFixed(1)} days formally scheduled for the remainder of the year. `;
-            summaryText += `The Burnout Risk Index is ${burnout.score}/100, which classifies as ${burnout.level} under corporate governance thresholds. `;
-            summaryText += burnout.score > 70 ? "Critical attention is required to ensure resource sustainability." : "Resource availability remains within targeted operational parameters.";
-
-            const lines = this.doc.splitTextToSize(summaryText, this.contentWidth);
-            this.doc.text(lines.slice(0, 5), this.margin, this.currentY);
-            this.currentY += 15;
-
-            // --- SECTION 2: LEAVE UTILIZATION SNAPSHOT ---
-            this.addTitle('SECTION 2: LEAVE UTILIZATION SNAPSHOT');
-            const cardW = (this.contentWidth - 6) / 3;
-            this.drawProgressCard(this.margin, this.currentY, cardW, 'Annual Leave Used', `${usedCount.toFixed(1)}d`, 'YTD - Consumed Only', utilizationPercent, this.colors.primary);
-            this.drawProgressCard(this.margin + cardW + 3, this.currentY, cardW, 'Annual Leave Planned', `${plannedCount.toFixed(1)}d`, 'Future Approved', (plannedCount / employee.entitlement) * 100, this.colors.accent);
-            this.drawProgressCard(this.margin + (cardW + 3) * 2, this.currentY, cardW, 'True Remaining Balance', `${balance.toFixed(1)}d`, 'Entitlement - Used', (balance / employee.entitlement) * 100, this.colors.success);
+            // --- SECTION 1: EXECUTIVE DASHBOARD (KPI STRIP) ---
+            this.addTitle('SECTION 1: EXECUTIVE DASHBOARD');
+            const cardW = (this.contentWidth - 9) / 4;
+            this.drawProgressCard(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
+            this.drawProgressCard(this.margin + cardW + 3, this.currentY, cardW, 'Used', `${usedCount.toFixed(1)}d`, 'YTD – Consumed Only', utilizationPercent, this.colors.danger);
+            this.drawProgressCard(this.margin + (cardW + 3) * 2, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'Future Approved', (plannedCount / employee.entitlement) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + (cardW + 3) * 3, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'True Remaining', (balance / employee.entitlement) * 100, this.colors.success);
             this.currentY += 40;
 
-            // Benchmarking (Sub-section)
-            this.setFont(9, 'bold');
-            this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text('CORPORATE BENCHMARKING', this.margin, this.currentY);
-            this.currentY += 6;
+            // --- SECTION 2: UTILIZATION TREND & ANALYSIS ---
+            this.addTitle('SECTION 2: UTILIZATION TREND & ANALYSIS');
 
-            const roleAvg = benchmarks.roles[employee.role] || benchmarks.company;
-            const utilVariance = utilizationPercent - roleAvg.utilization;
-            const varianceColor = utilVariance > 10 ? this.colors.danger : (utilVariance < -10 ? this.colors.success : this.colors.textSecondary);
-
-            this.setFont(8, 'normal');
-            this.doc.text(`Department Avg Utilization: ${roleAvg.utilization.toFixed(1)}%`, this.margin, this.currentY);
-            this.doc.setTextColor(...varianceColor);
-            this.doc.text(`Variance: ${utilVariance > 0 ? '+' : ''}${utilVariance.toFixed(1)}%`, this.margin + 60, this.currentY);
-
-            this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text(`Company Avg Burnout: ${benchmarks.company.burnout.toFixed(1)}/100`, this.margin + 100, this.currentY);
-            this.currentY += 15;
-
-            // --- SECTION 3: BEHAVIORAL PATTERN ANALYSIS ---
-            this.addTitle('SECTION 3: BEHAVIORAL PATTERN ANALYSIS');
+            // Monthly Trend Graph (Consumed Only)
             const trendData = [];
-            for (let m = 0; m <= today.month(); m++) {
+            for (let m = 0; m <= 11; m++) { // Show all months for context
                 const targetDate = dayjs().year(selectedYear).month(m);
                 const mUsed = empLeaves
                     .filter(l => dayjs(l.startDate).month() === m && dayjs(l.startDate).year() === selectedYear)
+                    .filter(l => dayjs(l.startDate).isSameOrBefore(today, 'day')) // Consumed only
                     .reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
                 trendData.push({ month: targetDate.format('MMM'), value: mUsed });
             }
-            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 50, trendData, this.colors.primary);
-            this.currentY += 65;
 
-            // --- SECTION 4: BURNOUT RISK MODEL ---
-            this.addTitle('SECTION 4: BURNOUT RISK MODEL (TRANSPARENT SCORING)');
-            this.doc.setFillColor(...this.colors.surface);
-            this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 60, 3, 3, 'F');
+            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 45, trendData, this.colors.primary);
+            this.setFont(7, 'italic');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text('X: Months | Y: Days Used (Consumed)', this.margin + 25, this.currentY + 42);
+            this.currentY += 55;
 
-            let tableY = this.currentY + 10;
-            this.setFont(8, 'bold');
-            this.doc.text('Metric Category', this.margin + 5, tableY);
-            this.doc.text('Raw Value', this.margin + 80, tableY, { align: 'right' });
-            this.doc.text('Weighted Contribution', this.margin + 120, tableY, { align: 'right' });
-            this.doc.text('Status', this.margin + 150, tableY);
-            this.currentY += 15;
-
-            const tableItems = Object.values(burnout.breakdown);
-            tableItems.forEach(item => {
-                tableY += 8;
-                this.setFont(8, 'normal');
-                this.doc.setTextColor(...this.colors.text);
-                this.doc.text(item.label, this.margin + 5, tableY);
-                this.doc.text(String(item.raw), this.margin + 80, tableY, { align: 'right' });
-                this.doc.text(`+${item.weighted}`, this.margin + 120, tableY, { align: 'right' });
-
-                const itemStatus = item.weighted >= 15 ? 'Critical' : (item.weighted >= 8 ? 'Moderate' : 'Stable');
-                const itemColor = itemStatus === 'Critical' ? this.colors.danger : (itemStatus === 'Moderate' ? this.colors.warning : this.colors.success);
-                this.doc.setTextColor(...itemColor);
-                this.doc.text(itemStatus, this.margin + 150, tableY);
-            });
-
-            this.doc.setDrawColor(...this.colors.border);
-            this.doc.line(this.margin + 5, tableY + 3, this.margin + 160, tableY + 3);
-
-            tableY += 10;
-            this.setFont(10, 'bold');
+            // Intelligence Summary (STRICT FORMAT)
+            this.setFont(9, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('TOTAL AGGREGATED SCORE', this.margin + 5, tableY);
-            this.doc.text(`${burnout.score}/100`, this.margin + 120, tableY, { align: 'right' });
+            this.doc.text('INTELLIGENCE SUMMARY', this.margin, this.currentY);
+            this.currentY += 6;
 
-            const finalColor = burnout.score >= 71 ? this.colors.danger : (burnout.score >= 41 ? this.colors.warning : this.colors.success);
-            this.doc.setTextColor(...finalColor);
-            this.doc.text(burnout.level, this.margin + 150, tableY);
+            const pace = m => (usedCount / (m + 1)) * 12;
+            const currentMonth = today.month();
+            const projectedConsumption = pace(currentMonth);
+            const lowerBound = Math.round(projectedConsumption * 0.9);
+            const upperBound = Math.round(projectedConsumption * 1.1);
 
-            this.currentY = tableY + 15;
-
-            // --- SECTION 5: STRATEGIC RECOMMENDATION ---
-            this.addTitle('SECTION 5: STRATEGIC RECOMMENDATION');
-            this.doc.setDrawColor(...finalColor);
-            this.doc.setLineWidth(1);
-            this.doc.rect(this.margin, this.currentY, this.contentWidth, 15);
-
-            this.setFont(11, 'bold');
-            this.doc.setTextColor(...finalColor);
+            let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days consumed). `;
+            summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
+            summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
+            summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
 
             let recommendation = "";
             if (burnout.score >= 71) {
-                recommendation = "URGENT: Workload Redistribution Recommended to mitigate critical burnout risk.";
+                recommendation = "Workload Redistribution Recommended to mitigate critical burnout risk.";
             } else if (burnout.score >= 41) {
-                recommendation = "ADVISORY: Monitor leave density trend. Consider proactive workload balancing.";
+                recommendation = "Monitor leave density trend and consider proactive workload balancing.";
             } else {
-                recommendation = "MAINTAIN: Resource sustainability remains high. Continue Monitoring – No Immediate Intervention Required.";
+                recommendation = "Maintain current monitoring – no immediate intervention required.";
             }
+            summaryText += `Recommendation: ${recommendation}`;
 
-            this.doc.text(recommendation, this.margin + 5, this.currentY + 9);
-            this.currentY += 25;
+            this.setFont(10, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth);
+            this.doc.text(wrappedSummary.slice(0, 6), this.margin, this.currentY);
 
-            // Intelligence Summary word limit check
-            const intelligenceLabel = "Intelligence Narrative:";
+            // Set shared recommendation for Page 2 consistency
+            this.sharedRecommendation = recommendation;
+
+            // Page 2 Trigger
+            this.newPage();
+            this.drawAgentHeader(employee, settings);
+
+            // --- SECTION 3: DETAILED YEARLY AUDIT ---
+            this.addTitle('SECTION 3: DETAILED YEARLY AUDIT');
+            const headers = ['Type', 'Start Date', 'End Date', 'Dur', 'Used', 'Status'];
+            const colWidths = [45, 30, 30, 15, 15, 35];
+
+            this.doc.setFillColor(...this.colors.primary);
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
+            this.doc.setTextColor(255, 255, 255);
+            this.setFont(9, 'bold');
+            let auditX = this.margin + 2;
+            headers.forEach((h, i) => {
+                this.doc.text(h, auditX, this.currentY + 5.5);
+                auditX += colWidths[i];
+            });
+            this.currentY += 12;
+
+            // Sort logic: Consumed -> Future Approved -> Planned -> Other
+            const sortedLeaves = [...(this.data.leaveRecords || [])]
+                .filter(l => String(l.employeeId) === String(employee.id))
+                .sort((a, b) => {
+                    const statusA = String(a.status).toUpperCase();
+                    const statusB = String(b.status).toUpperCase();
+                    const isFutureA = dayjs(a.startDate).isAfter(today);
+                    const isFutureB = dayjs(b.startDate).isAfter(today);
+
+                    const order = (s, f) => {
+                        if (s === 'APPROVED' && !f) return 1;
+                        if (s === 'APPROVED' && f) return 2;
+                        if (s === 'PLANNED') return 3;
+                        return 4;
+                    };
+                    return order(statusA, isFutureA) - order(statusB, isFutureB);
+                });
+
+            this.setFont(8, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            sortedLeaves.slice(0, 15).forEach(l => { // Limit to 15 for page fit
+                if (this.currentY > this.pageHeight - 30) {
+                    this.newPage();
+                    this.drawAgentHeader(employee, settings);
+                    this.currentY += 10;
+                }
+                auditX = this.margin + 2;
+                const isApproved = String(l.status).toUpperCase() === 'APPROVED';
+                const isFuture = dayjs(l.startDate).isAfter(today);
+                const displayStatus = (isApproved && !isFuture) ? 'Consumed' : (isApproved ? 'Approved (Future)' : l.status);
+
+                const typeName = (this.data.leaveTypes || []).find(t => t.code === l.type)?.name || l.type;
+
+                this.doc.text(this.doc.splitTextToSize(typeName, colWidths[0] - 2), auditX, this.currentY); auditX += colWidths[0];
+                this.doc.text(dayjs(l.startDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[1];
+                this.doc.text(dayjs(l.endDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[2];
+                this.doc.text(String(l.duration || 0), auditX, this.currentY); auditX += colWidths[3];
+                const usedD = isApproved ? this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type) : 0;
+                this.doc.text(String(usedD), auditX, this.currentY); auditX += colWidths[4];
+                this.doc.text(displayStatus, auditX, this.currentY);
+                this.currentY += 8;
+            });
+            this.currentY += 10;
+
+            // --- SECTION 4: AI BURNOUT & RISK MODEL ---
+            this.addTitle('SECTION 4: AI BURNOUT & RISK MODEL');
+            this.setFont(11, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text(`Burnout Score: ${burnout.score}/100 [Level: ${burnout.level}]`, this.margin, this.currentY);
+            this.currentY += 10;
+
+            const drivers = [
+                { label: 'Leave Density', val: burnout.breakdown.density.weighted >= 15 ? 'High' : (burnout.breakdown.density.weighted >= 8 ? 'Moderate' : 'Low') },
+                { label: 'Sick Frequency', val: burnout.breakdown.sick.weighted >= 15 ? 'High' : (burnout.breakdown.sick.weighted >= 8 ? 'Elevated' : 'Low') },
+                { label: 'Cluster Detection', val: burnout.breakdown.cluster.raw > 0 ? 'Yes' : 'No' },
+                { label: 'Personal Pressure', val: burnout.breakdown.personal.weighted >= 8 ? 'Elevated' : 'Stable' },
+                { label: 'Future Leave Load', val: burnout.breakdown.future.weighted >= 15 ? 'High' : (burnout.breakdown.future.weighted >= 8 ? 'Moderate' : 'Low') }
+            ];
+
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text('Primary Drivers:', this.margin, this.currentY);
+            this.currentY += 6;
+
+            drivers.forEach(d => {
+                this.setFont(9, 'bold');
+                this.doc.setTextColor(...this.colors.text);
+                this.doc.text(`${d.label}:`, this.margin + 5, this.currentY);
+                this.setFont(9, 'normal');
+                this.doc.text(d.val, this.margin + 45, this.currentY);
+                this.currentY += 6;
+            });
+            this.currentY += 4;
+
+            this.setFont(9, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text('Recommendation:', this.margin, this.currentY);
+            this.setFont(9, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            this.doc.text(this.sharedRecommendation, this.margin + 35, this.currentY);
+            this.currentY += 15;
+
+            // --- SECTION 5: FORECAST LOGIC ---
+            this.addTitle('SECTION 5: FORECAST LOGIC');
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text('Projected Year-End Consumption:', this.margin, this.currentY);
+            this.currentY += 6;
+
+            const paceVal = (usedCount / (today.month() + 1)) * 12;
+            const low = Math.round(paceVal * 0.9);
+            const high = Math.round(paceVal * 1.1);
+
+            this.setFont(14, 'bold');
+            this.doc.setTextColor(...this.colors.accent);
+            this.doc.text(`${low} – ${high} Days`, this.margin, this.currentY + 6);
+            this.currentY += 12;
+
             this.setFont(8, 'italic');
             this.doc.setTextColor(...this.colors.textSecondary);
-            const narrative = `The calculated risk level of ${burnout.score}/100 is primarily driven by ${tableItems.sort((a, b) => b.weighted - a.weighted)[0].label}. Future leave load of ${plannedCount.toFixed(1)} days suggests a stabilization period if managed correctly. Recommendations are aligned with TAWASOL Policy 802.1 regarding resource efficiency.`;
-            const wrappedNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
-            this.doc.text(wrappedNarrative, this.margin, this.currentY);
+            this.doc.text(`Formula: (YTD Consumed / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
 
             this.addFooter();
             this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
