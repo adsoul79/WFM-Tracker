@@ -835,7 +835,7 @@ class PDFReportGenerator {
             };
 
             drawBoxedKPI(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'ANNUAL BASE', this.colors.primary);
-            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Used', `${usedCount.toFixed(1)}d`, 'CONSUMED YTD', this.colors.danger);
+            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Utilized', `${usedCount.toFixed(1)}d`, 'UTILIZED YTD', this.colors.danger);
             drawBoxedKPI(this.margin + (cardW + 4) * 2, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'FUTURE FIXED', this.colors.accent);
             drawBoxedKPI(this.margin + (cardW + 4) * 3, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'REMAINING', this.colors.success);
 
@@ -844,13 +844,13 @@ class PDFReportGenerator {
             // --- SECTION 2: UTILIZATION TREND & ANALYSIS ---
             this.addTitle('SECTION 2: UTILIZATION TREND & ANALYSIS');
 
-            // Monthly Trend Graph (Consumed Only)
+            // Monthly Trend Graph (Utilized Only)
             const trendData = [];
             for (let m = 0; m <= 11; m++) { // Show all months for context
                 const targetDate = dayjs().year(selectedYear).month(m);
                 const mUsed = empLeaves
                     .filter(l => dayjs(l.startDate).month() === m && dayjs(l.startDate).year() === selectedYear)
-                    .filter(l => dayjs(l.startDate).isSameOrBefore(today, 'day')) // Consumed only
+                    .filter(l => dayjs(l.startDate).isSameOrBefore(today, 'day')) // Utilized only
                     .reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
                 trendData.push({ month: targetDate.format('MMM'), value: mUsed });
             }
@@ -858,7 +858,7 @@ class PDFReportGenerator {
             this.drawLineChart(this.margin, this.currentY, this.contentWidth, 55, trendData, this.colors.primary); // Increased height from 45 to 55
             this.setFont(8, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text('MONTHLY CONSUMPTION TREND (DAYS USED)', this.margin, this.currentY - 2);
+            this.doc.text('MONTHLY UTILIZATION TREND (DAYS USED)', this.margin, this.currentY - 2);
             this.currentY += 65;
 
             // Intelligence Summary (PREMIUM BOXED FORMAT)
@@ -878,7 +878,7 @@ class PDFReportGenerator {
             const lowerBound = Math.round(projectedConsumption * 0.9);
             const upperBound = Math.round(projectedConsumption * 1.1);
 
-            let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days consumed). `;
+            let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days utilized). `;
             summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
             summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
             summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
@@ -923,7 +923,7 @@ class PDFReportGenerator {
             });
             this.currentY += 12;
 
-            // Sort logic: Consumed -> Future Approved -> Planned -> Other
+            // Sort logic: Utilized -> Future Approved -> Planned -> Other
             const sortedLeaves = [...(this.data.leaveRecords || [])]
                 .filter(l => String(l.employeeId) === String(employee.id))
                 .sort((a, b) => {
@@ -952,7 +952,7 @@ class PDFReportGenerator {
                 auditX = this.margin + 2;
                 const isApproved = String(l.status).toUpperCase() === 'APPROVED';
                 const isFuture = dayjs(l.startDate).isAfter(today);
-                const displayStatus = (isApproved && !isFuture) ? 'Consumed' : (isApproved ? 'Approved (Future)' : l.status);
+                const displayStatus = (isApproved && !isFuture) ? 'Utilized' : 'Planned';
 
                 const typeName = (this.data.leaveTypes || []).find(t => t.code === l.type)?.name || l.type;
 
@@ -1031,7 +1031,7 @@ class PDFReportGenerator {
             this.addTitle('SECTION 5: FORECAST LOGIC');
             this.setFont(10, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('Projected Year-End Consumption:', this.margin, this.currentY);
+            this.doc.text('Projected Year-End Utilization:', this.margin, this.currentY);
             this.currentY += 6;
 
             if (usedCount === 0) {
@@ -1052,7 +1052,7 @@ class PDFReportGenerator {
 
                 this.setFont(8, 'italic');
                 this.doc.setTextColor(...this.colors.textSecondary);
-                this.doc.text(`Formula: (YTD Consumed / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
+                this.doc.text(`Formula: (YTD Utilized / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
             }
 
             this.addFooter();
