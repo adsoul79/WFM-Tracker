@@ -810,8 +810,8 @@ class PDFReportGenerator {
             // --- 1. EXECUTIVE HEADER ---
             this.drawAgentHeader(employee, settings);
 
-            // --- SECTION 1: EXECUTIVE DASHBOARD (KPI STRIP) ---
-            this.addTitle('SECTION 1: EXECUTIVE DASHBOARD');
+            // --- EXECUTIVE DASHBOARD (KPI STRIP) ---
+            this.addTitle('EXECUTIVE DASHBOARD');
             const cardW = (this.contentWidth - 12) / 4;
 
             // Reverting to Premium Boxed Style with Larger Typography
@@ -841,8 +841,8 @@ class PDFReportGenerator {
 
             this.currentY += 45;
 
-            // --- SECTION 2: UTILIZATION TREND & ANALYSIS ---
-            this.addTitle('SECTION 2: UTILIZATION TREND & ANALYSIS');
+            // --- UTILIZATION TREND & ANALYSIS ---
+            this.addTitle('UTILIZATION TREND & ANALYSIS');
 
             // Monthly Trend Graph (Utilized Only)
             const trendData = [];
@@ -861,44 +861,7 @@ class PDFReportGenerator {
             this.doc.text('MONTHLY UTILIZATION TREND (DAYS USED)', this.margin, this.currentY - 2);
             this.currentY += 65;
 
-            // Intelligence Summary (PREMIUM BOXED FORMAT)
-            const summaryH = 40; // Increased from 35
-            this.doc.setFillColor(...this.colors.surface);
-            this.doc.setDrawColor(...this.colors.primary);
-            this.doc.setLineWidth(0.5);
-            this.doc.rect(this.margin, this.currentY, this.contentWidth, summaryH);
-
-            this.setFont(10, 'bold'); // Slightly larger heading
-            this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
-
-            const pace = m => (usedCount / (m + 1)) * 12;
-            const currentMonth = today.month();
-            const projectedConsumption = pace(currentMonth);
-            const lowerBound = Math.round(projectedConsumption * 0.9);
-            const upperBound = Math.round(projectedConsumption * 1.1);
-
-            let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days utilized). `;
-            summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
-            summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
-            summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
-
-            let recommendation = "";
-            if (burnout.score >= 71) {
-                recommendation = "Workload Redistribution Recommended to mitigate critical burnout risk.";
-            } else if (burnout.score >= 41) {
-                recommendation = "Monitor leave density trend and consider proactive workload balancing.";
-            } else {
-                recommendation = "Maintain current monitoring – no immediate intervention required.";
-            }
-            summaryText += `Recommendation: ${recommendation}`;
-
-            this.setFont(10, 'normal');
-            this.doc.setTextColor(...this.colors.text);
-            const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth - 10);
-            this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
-
-            this.currentY += summaryH + 15;
+            // Intelligence Summary logic moved to bottom
 
             // Set shared recommendation for Page 2 consistency
             this.sharedRecommendation = recommendation;
@@ -907,8 +870,8 @@ class PDFReportGenerator {
             this.newPage();
             this.drawAgentHeader(employee, settings);
 
-            // --- SECTION 3: DETAILED YEARLY AUDIT ---
-            this.addTitle('SECTION 3: DETAILED YEARLY AUDIT');
+            // --- DETAILED YEARLY AUDIT ---
+            this.addTitle('DETAILED YEARLY AUDIT');
             const headers = ['Type', 'Start Date', 'End Date', 'Dur', 'Used', 'Status'];
             const colWidths = [45, 30, 30, 15, 15, 35];
 
@@ -967,8 +930,8 @@ class PDFReportGenerator {
             });
             this.currentY += 10;
 
-            // --- SECTION 4: AI BURNOUT & RISK MODEL ---
-            this.addTitle('SECTION 4: AI BURNOUT & RISK MODEL');
+            // --- AI BURNOUT & RISK MODEL ---
+            this.addTitle('AI BURNOUT & RISK MODEL');
 
             // High-Impact Score Header
             this.doc.setFillColor(...this.colors.surface);
@@ -994,7 +957,7 @@ class PDFReportGenerator {
 
             const drivers = [
                 { label: 'Leave Density', val: burnout.breakdown.density.weighted >= 15 ? 'High' : (burnout.breakdown.density.weighted >= 8 ? 'Moderate' : 'Low') },
-                { label: 'Sick Frequency', val: burnout.breakdown.sick.weighted >= 15 ? 'MODERATE (Threshold: ≥2 incidents within 45 days)' : (burnout.breakdown.sick.weighted >= 8 ? 'Moderate' : 'Low') },
+                { label: 'Sick Frequency', val: burnout.breakdown.sick.weighted >= 15 ? 'MODERATE (THRESH: >=2 / 45d)' : (burnout.breakdown.sick.weighted >= 8 ? 'Moderate' : 'Low') },
                 { label: 'Cluster Detection', val: burnout.breakdown.cluster.raw > 0 ? 'Yes' : 'No' },
                 { label: 'Personal Pressure', val: burnout.breakdown.personal.weighted >= 8 ? 'Elevated' : 'Stable' },
                 { label: 'Future Leave Load', val: burnout.breakdown.future.weighted >= 15 ? 'High' : (burnout.breakdown.future.weighted >= 8 ? 'Moderate' : 'Low') }
@@ -1027,8 +990,8 @@ class PDFReportGenerator {
             this.doc.text(wrappedRec, this.margin, this.currentY);
             this.currentY += (wrappedRec.length * 6) + 10;
 
-            // --- SECTION 5: FORECAST LOGIC ---
-            this.addTitle('SECTION 5: FORECAST LOGIC');
+            // --- FORECAST LOGIC ---
+            this.addTitle('FORECAST LOGIC');
             this.setFont(10, 'bold');
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('Projected Year-End Utilization:', this.margin, this.currentY);
@@ -1054,6 +1017,38 @@ class PDFReportGenerator {
                 this.doc.setTextColor(...this.colors.textSecondary);
                 this.doc.text(`Formula: (YTD Utilized / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
             }
+
+            this.currentY += 20;
+
+            // --- EXECUTIVE INTELLIGENCE ADVISORY (BOTTOM OF REPORT) ---
+            const summaryH = 40;
+            if (this.currentY > this.pageHeight - summaryH - 30) this.newPage();
+
+            this.doc.setFillColor(...this.colors.surface);
+            this.doc.setDrawColor(...this.colors.primary);
+            this.doc.setLineWidth(0.5);
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, summaryH);
+
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
+
+            const pace = m => (usedCount / (m + 1)) * 12;
+            const currentMonth = today.month();
+            const projectedConsumption = pace(currentMonth);
+            const lowerBound = Math.round(projectedConsumption * 0.9);
+            const upperBound = Math.round(projectedConsumption * 1.1);
+
+            let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days utilized). `;
+            summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
+            summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
+            summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
+            summaryText += `Recommendation: ${recommendation}`;
+
+            this.setFont(10, 'normal');
+            this.doc.setTextColor(...this.colors.text);
+            const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth - 10);
+            this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
 
             this.addFooter();
             this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
