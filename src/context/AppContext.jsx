@@ -254,7 +254,7 @@ export const AppProvider = ({ children }) => {
                 if (!leaveType?.isDeductible || leaveType?.isHourly || leave.type === 'PERSONAL_HOURS' || leave.type === 'Personal Hours') return sum;
 
                 const multiplier = Number(leaveType.deductionValue) || 0;
-                const days = calculateUsedDays(leave.startDate, leave.endDate, emp.type);
+                const days = calculateUsedDays(leave.startDate, leave.endDate, emp.type, leave.type);
 
                 return sum + (days * multiplier);
             }, 0);
@@ -454,7 +454,7 @@ export const AppProvider = ({ children }) => {
         });
     };
 
-    const calculateUsedDays = (startDate, endDate, employeeType) => {
+    const calculateUsedDays = (startDate, endDate, employeeType, leaveTypeCode) => {
         if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
@@ -464,9 +464,12 @@ export const AppProvider = ({ children }) => {
         // Categorize by type (Default to Full-Time if not specified)
         const type = employeeType ? String(employeeType).trim() : 'Full-Time';
 
+        // Sick leave is calendar-wise
+        const isSickLeave = String(leaveTypeCode).toUpperCase() === 'SICK';
+
         while (current.isSameOrBefore(end, 'day')) {
-            if (type === 'Outsource') {
-                // Outsource: Count all calendar days
+            if (type === 'Outsource' || isSickLeave) {
+                // Outsource or Sick Leave: Count all calendar days
                 count++;
             } else {
                 // Full-Time: Exclude weekends and public holidays
@@ -618,12 +621,10 @@ export const AppProvider = ({ children }) => {
     };
 
     const addLeave = (employeeId, type, startDate, endDate, duration = null, startTime = null, endTime = null) => {
-        const days = calculateUsedDays(startDate, endDate);
-        const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
         const strEmployeeId = String(employeeId);
-
-        // Find employee name for notification
         const emp = employees.find(e => String(e.id) === strEmployeeId);
+        const days = calculateUsedDays(startDate, endDate, emp?.type, type);
+        const status = dayjs(startDate).isSameOrBefore(dayjs(), 'day') ? 'Approved' : 'Planned';
         const leaveTypeObj = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === type);
         const leaveTypeName = leaveTypeObj ? leaveTypeObj.name : type;
 
