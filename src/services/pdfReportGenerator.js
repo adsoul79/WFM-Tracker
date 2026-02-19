@@ -975,18 +975,26 @@ class PDFReportGenerator {
             this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 18, 2, 2, 'F');
 
             const finalColor = burnout.score >= 71 ? this.colors.danger : (burnout.score >= 41 ? this.colors.warning : this.colors.success);
-            this.setFont(16, 'bold');
+
+            // Subtle color band for visual emphasis
+            this.doc.setFillColor(...finalColor.map(c => Math.min(255, c + (255 - c) * 0.9)));
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, 18, 'F');
+
+            this.doc.setFillColor(...this.colors.surface);
+            this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 18, 2, 2, 'F');
+
+            this.setFont(18, 'bold'); // Visually stronger
             this.doc.setTextColor(...finalColor);
             this.doc.text(`${burnout.score}/100`, this.margin + 5, this.currentY + 12);
 
-            this.setFont(11, 'bold');
+            this.setFont(12, 'bold');
             this.doc.setTextColor(...this.colors.primary);
-            this.doc.text(`ACCUMULATED RISK LEVEL: ${burnout.level}`, this.margin + 35, this.currentY + 12);
+            this.doc.text(`ACCUMULATED RISK LEVEL: ${burnout.level}`, this.margin + 40, this.currentY + 12);
             this.currentY += 25;
 
             const drivers = [
                 { label: 'Leave Density', val: burnout.breakdown.density.weighted >= 15 ? 'High' : (burnout.breakdown.density.weighted >= 8 ? 'Moderate' : 'Low') },
-                { label: 'Sick Frequency', val: burnout.breakdown.sick.weighted >= 15 ? 'High' : (burnout.breakdown.sick.weighted >= 8 ? 'Elevated' : 'Low') },
+                { label: 'Sick Frequency', val: burnout.breakdown.sick.weighted >= 15 ? 'MODERATE (Threshold: ≥2 incidents within 45 days)' : (burnout.breakdown.sick.weighted >= 8 ? 'Moderate' : 'Low') },
                 { label: 'Cluster Detection', val: burnout.breakdown.cluster.raw > 0 ? 'Yes' : 'No' },
                 { label: 'Personal Pressure', val: burnout.breakdown.personal.weighted >= 8 ? 'Elevated' : 'Stable' },
                 { label: 'Future Leave Load', val: burnout.breakdown.future.weighted >= 15 ? 'High' : (burnout.breakdown.future.weighted >= 8 ? 'Moderate' : 'Low') }
@@ -1026,18 +1034,26 @@ class PDFReportGenerator {
             this.doc.text('Projected Year-End Consumption:', this.margin, this.currentY);
             this.currentY += 6;
 
-            const paceVal = (usedCount / (today.month() + 1)) * 12;
-            const low = Math.round(paceVal * 0.9);
-            const high = Math.round(paceVal * 1.1);
+            if (usedCount === 0) {
+                this.setFont(10, 'normal');
+                this.doc.setTextColor(...this.colors.text);
+                const diagnosticMsg = "Predictive modeling confidence limited due to low data volume. Current utilization trend does not indicate elevated leave risk.";
+                this.doc.text(diagnosticMsg, this.margin, this.currentY + 4);
+                this.currentY += 15;
+            } else {
+                const paceVal = (usedCount / (today.month() + 1)) * 12;
+                const low = Math.round(paceVal * 0.9);
+                const high = Math.round(paceVal * 1.1);
 
-            this.setFont(14, 'bold');
-            this.doc.setTextColor(...this.colors.accent);
-            this.doc.text(`${low} – ${high} Days`, this.margin, this.currentY + 6);
-            this.currentY += 12;
+                this.setFont(14, 'bold');
+                this.doc.setTextColor(...this.colors.accent);
+                this.doc.text(`${low} – ${high} Days`, this.margin, this.currentY + 6);
+                this.currentY += 12;
 
-            this.setFont(8, 'italic');
-            this.doc.setTextColor(...this.colors.textSecondary);
-            this.doc.text(`Formula: (YTD Consumed / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
+                this.setFont(8, 'italic');
+                this.doc.setTextColor(...this.colors.textSecondary);
+                this.doc.text(`Formula: (YTD Consumed / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
+            }
 
             this.addFooter();
             this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
