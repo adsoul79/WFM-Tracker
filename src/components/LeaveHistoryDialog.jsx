@@ -48,7 +48,7 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                                     const isPersonalHours = normalized === 'PERSONAL_HOURS' || normalized === 'PERSONAL' || !!lType?.isHourly;
 
                                     const multiplier = lType ? getDeductionValue(lType) : 1;
-                                    const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type);
+                                    const rawDays = calculateUsedDays(leave.startDate, leave.endDate, employee.type, leave.type);
                                     const actualDays = Number((rawDays * multiplier).toFixed(2));
 
                                     return (

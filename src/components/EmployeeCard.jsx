@@ -8,7 +8,7 @@ import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
 const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit, onDelete, onHistory }) => {
-    const { leaveTypes, getDeductionValue, utilizationGovernance } = useAppContext();
+    const { calculateUsedDays, leaveTypes, getDeductionValue, utilizationGovernance } = useAppContext();
     const { getEmployeeIRS } = useAIEngine();
     const irs = useMemo(() => getEmployeeIRS(employee), [employee, leaveRecords]);
 
@@ -50,9 +50,7 @@ const EmployeeCard = ({ employee, leaveRecords, isAdminMode, onAddLeave, onEdit,
 
             let daysUsed = 0;
             monthLeaves.forEach(leave => {
-                const start = dayjs.max(dayjs(leave.startDate), monthStart);
-                const end = dayjs.min(dayjs(leave.endDate), monthEnd);
-                const duration = end.diff(start, 'day') + 1;
+                const duration = calculateUsedDays(leave.startDate, leave.endDate, employee.type, leave.type, monthStart, monthEnd);
 
                 const leaveType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === leave.type);
                 if (leaveType?.isDeductible) {

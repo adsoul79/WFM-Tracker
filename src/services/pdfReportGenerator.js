@@ -67,7 +67,7 @@ class PDFReportGenerator {
     }
 
     // Helper: Calculate used days based on employee type
-    calculateUsedDays(startDate, endDate, employeeType, filterStart = null, filterEnd = null) {
+    calculateUsedDays(startDate, endDate, employeeType, leaveTypeCode, filterStart = null, filterEnd = null) {
         if (!startDate || !endDate) return 0;
         let count = 0;
         let current = dayjs(startDate);
@@ -76,6 +76,7 @@ class PDFReportGenerator {
 
         // Categorize by type (Default to Full-Time if not specified)
         const type = employeeType ? String(employeeType).trim() : 'Full-Time';
+        const isSickLeave = String(leaveTypeCode).toUpperCase() === 'SICK';
 
         const fs = filterStart ? dayjs(filterStart) : null;
         const fe = filterEnd ? dayjs(filterEnd) : null;
@@ -85,8 +86,8 @@ class PDFReportGenerator {
             const isInFilter = (!fs || current.isSameOrAfter(fs, 'day')) && (!fe || current.isSameOrBefore(fe, 'day'));
 
             if (isInFilter) {
-                if (type === 'Outsource') {
-                    // Outsource: Count all calendar days
+                if (type === 'Outsource' || isSickLeave) {
+                    // Outsource or Sick Leave: Count all calendar days
                     count++;
                 } else {
                     // Full-Time: Exclude weekends and public holidays
@@ -1389,7 +1390,7 @@ class PDFReportGenerator {
                     return sum + ((Number(l.duration) || 0) / 8);
                 }
                 const multiplier = this.getDeductionValue(typeObj);
-                const rawDays = dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1;
+                const rawDays = this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, m.startOf('month'), m.endOf('month'));
                 return sum + (rawDays * multiplier);
             }, 0);
 
@@ -1422,8 +1423,7 @@ class PDFReportGenerator {
 
             if (overlapStart.isAfter(overlapEnd)) return sum; // No overlap
 
-            const daysInOverlap = overlapEnd.diff(overlapStart, 'day') + 1;
-            return sum + daysInOverlap;
+            return sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, startOfMonth, endOfMonth);
         }, 0);
 
         // RECALIBRATION: Personal Hours Treatment (Critical Structural Fix)
@@ -1581,7 +1581,7 @@ class PDFReportGenerator {
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 if (!type?.isDeductible || type?.isHourly) return sum;
                 const multiplier = type.deductionValue || 1;
-                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd) * multiplier);
+                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, filterStart, filterEnd) * multiplier);
             }, 0);
 
 
@@ -1611,7 +1611,7 @@ class PDFReportGenerator {
             const ytdUsedReal = ytdLeaves.reduce((sum, l) => {
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 if (!type?.isDeductible || type?.isHourly) return sum;
-                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, ytdStart, ytdEnd);
+                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, ytdStart, ytdEnd);
             }, 0);
 
             const displayBalance = (employee.entitlement - ytdUsedReal).toFixed(1);
@@ -1640,7 +1640,7 @@ class PDFReportGenerator {
                     dayjs(l.startDate).month() === mIdx &&
                     dayjs(l.startDate).year() === yIdx
                 );
-                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
+                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
                 trendData.push({
                     month: targetDate.format('MMM'),
                     totalDays: mUsed,
@@ -1672,7 +1672,7 @@ class PDFReportGenerator {
             const approvedAnnualDays = approvedAnnualLeaves.reduce((sum, l) => {
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 const multiplier = type?.deductionValue || 1;
-                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type) * multiplier);
+                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type) * multiplier);
             }, 0);
 
 

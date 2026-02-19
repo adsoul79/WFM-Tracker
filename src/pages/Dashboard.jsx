@@ -46,8 +46,9 @@ const Dashboard = () => {
     const today = dayjs();
     const lastWeek = today.subtract(7, 'days');
 
-    const isHolidayOrWeekend = (date, employeeType = 'Full-Time') => {
+    const isHolidayOrWeekend = (date, employeeType = 'Full-Time', leaveType = null) => {
         if (employeeType === 'Outsource') return false; // Outsource includes weekends
+        if (String(leaveType).toUpperCase() === 'SICK') return false; // Sick Leave includes weekends/holidays
         const d = dayjs(date);
         const dayOfWeek = d.day();
         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
@@ -60,7 +61,7 @@ const Dashboard = () => {
         if (!today.isAfter(start.subtract(1, 'day')) || !today.isBefore(end.add(1, 'day'))) return false;
 
         const emp = employees.find(e => String(e.id) === String(l.employeeId));
-        return !isHolidayOrWeekend(today, emp?.type);
+        return !isHolidayOrWeekend(today, emp?.type, l.type);
     });
 
     const awayLastWeek = leaveRecords.filter(l => {
@@ -69,7 +70,7 @@ const Dashboard = () => {
         if (!lastWeek.isAfter(start.subtract(1, 'day')) || !lastWeek.isBefore(end.add(1, 'day'))) return false;
 
         const emp = employees.find(e => String(e.id) === String(l.employeeId));
-        if (emp?.type === 'Outsource') return true;
+        if (emp?.type === 'Outsource' || String(l.type).toUpperCase() === 'SICK') return true;
         return !isHolidayOrWeekend(lastWeek);
     });
 
@@ -92,7 +93,7 @@ const Dashboard = () => {
 
         while (start.isBefore(end) || start.isSame(end)) {
             const d = start.format('YYYY-MM-DD');
-            const skip = isHolidayOrWeekend(start, emp?.type);
+            const skip = isHolidayOrWeekend(start, emp?.type, l.type);
 
             if (!skip) {
                 dateCounts[d] = (dateCounts[d] || 0) + 1;
@@ -196,7 +197,7 @@ const Dashboard = () => {
             newLeave.duration = String(duration);
         } else {
             // Standard Leave Validation: Ensure at least one working day if Full-Time
-            const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type);
+            const workingDays = calculateUsedDays(newLeave.startDate, newLeave.endDate, selectedEmp.type, newLeave.type);
             if (selectedEmp.type !== 'Outsource' && workingDays === 0) {
                 alert('The selected date range contains no working days (e.g., falls entirely on a weekend or public holiday). Please adjust the dates.');
                 return;
