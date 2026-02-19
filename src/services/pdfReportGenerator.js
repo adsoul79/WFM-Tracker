@@ -1061,7 +1061,10 @@ class PDFReportGenerator {
             this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
 
             this.addFooter();
-            this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
+            const isYTD = settings.type === 'YTD';
+            const suffix = isYTD ? 'YTD' : dayjs().month(settings.month).format('MMMM').toUpperCase();
+            const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
+            this.doc.save(fileName);
 
         } catch (error) {
             console.error('Error generating agent report:', error);
