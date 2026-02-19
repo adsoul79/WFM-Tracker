@@ -284,102 +284,10 @@ export const AppProvider = ({ children }) => {
         let localLeaveTypes = [...leaveTypes];
         let localPublicHolidays = [...publicHolidays];
 
-        // 1. Remove any holiday on March 23, 2026
-        const targetHolidayDate = '2026-03-23';
-        const filteredHolidays = localPublicHolidays.filter(h => {
-            const isTarget = dayjs(h.startDate).isSame(targetHolidayDate, 'day') ||
-                (dayjs(targetHolidayDate).isSameOrAfter(h.startDate) && dayjs(targetHolidayDate).isSameOrBefore(h.endDate));
-            if (isTarget) {
-                console.log(`[Data Repair] Pruning holiday: ${h.name} (${h.startDate} - ${h.endDate})`);
-                dataChanged = true;
-                return false;
-            }
-            return true;
-        });
-        if (dataChanged) localPublicHolidays = filteredHolidays;
-
-        // 2. Ensure required employees exist
-        let amna = localEmployees.find(e => e.name.toLowerCase().includes('amna'));
-        let jahfer = localEmployees.find(e => e.name.toLowerCase().includes('jahfer'));
-
-        // Create Amna if she doesn't exist
-        if (!amna) {
-            console.log('[Data Repair] Creating Amna Al Zubaidi');
-            amna = {
-                id: String(Date.now()),
-                name: 'Amna Al Zubaidi',
-                role: 'Employee',
-                entitlement: 33,
-                used: 0,
-                type: 'Full-Time',
-                workPattern: '5-day',
-                joinDate: '2026-01-15',
-                status: 'Active'
-            };
-            localEmployees.push(amna);
-            dataChanged = true;
-        }
-
-        // Create Jahfer if he doesn't exist
-        if (!jahfer) {
-            console.log('[Data Repair] Creating Jahfer Sadiq');
-            jahfer = {
-                id: String(Date.now() + 1),
-                name: 'Jahfer Sadiq',
-                role: 'Employee',
-                entitlement: 33,
-                used: 0,
-                type: 'Full-Time',
-                workPattern: '5-day',
-                joinDate: '2026-01-15',
-                status: 'Active'
-            };
-            localEmployees.push(jahfer);
-            dataChanged = true;
-        }
-
-        // 3. Ensure Amna Al Zubaidi's leave is correctly recorded
-        if (amna) {
-            const amnaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(amna.id));
-            const targetLeave = amnaLeaves.find(l => l.startDate === '2026-03-16' && l.endDate === '2026-03-27');
-            if (!targetLeave) {
-                console.log('[Data Repair] Creating missing leave record for Amna');
-                localLeaveRecords = [...localLeaveRecords, {
-                    id: String(Date.now() + 2),
-                    employeeId: String(amna.id),
-                    type: 'Annual',
-                    startDate: '2026-03-16',
-                    endDate: '2026-03-27',
-                    status: 'Approved'
-                }];
-                dataChanged = true;
-            }
-        }
-
-        // 4. Ensure Jahfer Sadiq's leave is correctly recorded
-        if (jahfer) {
-            const jahferLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(jahfer.id));
-            const targetLeave = jahferLeaves.find(l => l.startDate === '2026-03-18' && l.endDate === '2026-03-25');
-            if (!targetLeave) {
-                console.log('[Data Repair] Creating missing leave record for Jahfer');
-                localLeaveRecords = [...localLeaveRecords, {
-                    id: String(Date.now() + 3),
-                    employeeId: String(jahfer.id),
-                    type: 'Annual',
-                    startDate: '2026-03-18',
-                    endDate: '2026-03-25',
-                    status: 'Approved'
-                }];
-                dataChanged = true;
-            }
-        }
-
-        // 5. Ensure Maitha Al Thehli exists and her leave is correctly recorded
+        // 2. Ensure Maitha Al Thehli exists (Base shell only, no auto-leave restoration)
         let maitha = localEmployees.find(e => e.name.toLowerCase().includes('maitha'));
-
-        // Create Maitha if she doesn't exist
         if (!maitha) {
-            console.log('[Data Repair] Creating Maitha Al Thehli');
+            console.log('[Data Repair] Creating Maitha Al Thehli shell');
             maitha = {
                 id: String(Date.now() + 4),
                 name: 'Maitha Al Thehli',
@@ -395,49 +303,8 @@ export const AppProvider = ({ children }) => {
             dataChanged = true;
         }
 
-        // Ensure Maitha's leave records are correctly recorded and have proper status
-        if (maitha) {
-            console.log('[Data Repair] Maitha found:', maitha);
-            const maithaLeaves = localLeaveRecords.filter(l => String(l.employeeId) === String(maitha.id));
-            console.log('[Data Repair] Maitha existing leaves:', maithaLeaves);
+        // 3. Canonicalize Types
 
-            // Check for Feb 6 leave
-            const feb6Leave = maithaLeaves.find(l => l.startDate === '2026-02-06' && l.endDate === '2026-02-06');
-            console.log('[Data Repair] Feb 6 leave found:', feb6Leave);
-            if (!feb6Leave) {
-                console.log('[Data Repair] Creating missing leave record for Maitha (Feb 6)');
-                localLeaveRecords = [...localLeaveRecords, {
-                    id: String(Date.now() + 5),
-                    employeeId: String(maitha.id),
-                    type: 'Annual',
-                    startDate: '2026-02-06',
-                    endDate: '2026-02-06',
-                    status: 'Approved'
-                }];
-                dataChanged = true;
-            } else if (feb6Leave.status !== 'Approved') {
-                console.log('[Data Repair] Updating Maitha Feb 6 leave status to Approved. Current status:', feb6Leave.status);
-                localLeaveRecords = localLeaveRecords.map(l =>
-                    l.id === feb6Leave.id ? { ...l, status: 'Approved' } : l
-                );
-                dataChanged = true;
-            }
-
-            // Check for Mar 30 leave
-            const mar30Leave = maithaLeaves.find(l => l.startDate === '2026-03-30' && l.endDate === '2026-03-30');
-            if (!mar30Leave) {
-                console.log('[Data Repair] Creating missing leave record for Maitha (Mar 30)');
-                localLeaveRecords = [...localLeaveRecords, {
-                    id: String(Date.now() + 6),
-                    employeeId: String(maitha.id),
-                    type: 'Annual',
-                    startDate: '2026-03-30',
-                    endDate: '2026-03-30',
-                    status: 'Planned'
-                }];
-                dataChanged = true;
-            }
-        }
 
         // 6. Canonicalize Types
         const canonicalTypes = {
@@ -464,18 +331,7 @@ export const AppProvider = ({ children }) => {
             return lt;
         });
 
-        // 7. Rashed Al Hammadi Fix
-        const rashed = localEmployees.find(e => e.name.toLowerCase().includes('rashed'));
-        if (rashed) {
-            localLeaveRecords = localLeaveRecords.map(l => {
-                if (String(l.employeeId) === String(rashed.id) && l.startDate === '2026-02-01' && l.type === 'HALF') {
-                    console.log('[Data Repair] Moving Rashed\'s leave from Feb 1 to Feb 9');
-                    dataChanged = true;
-                    return { ...l, startDate: '2026-02-09', endDate: '2026-02-09' };
-                }
-                return l;
-            });
-        }
+
 
         // 8. Audit Trail Timestamps
         localLeaveRecords = localLeaveRecords.map(l => {
