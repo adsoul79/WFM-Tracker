@@ -862,13 +862,13 @@ class PDFReportGenerator {
             this.currentY += 65;
 
             // Intelligence Summary (PREMIUM BOXED FORMAT)
-            const summaryH = 35;
+            const summaryH = 40; // Increased from 35
             this.doc.setFillColor(...this.colors.surface);
             this.doc.setDrawColor(...this.colors.primary);
             this.doc.setLineWidth(0.5);
             this.doc.rect(this.margin, this.currentY, this.contentWidth, summaryH);
 
-            this.setFont(9, 'bold');
+            this.setFont(10, 'bold'); // Slightly larger heading
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
 
