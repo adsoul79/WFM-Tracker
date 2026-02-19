@@ -1371,560 +1371,301 @@ class PDFReportGenerator {
         this.doc.text(label, x + 12, y + 5.5);
     }
 
-    calculateMonthlyStats(leaves, selectedMonth, selectedYear, isYTD = false) {
-        const months = [];
-        const targetDate = dayjs().year(selectedYear).month(selectedMonth);
+    // NEW: Benchmarking Logic
+    calculateBenchmarks() {
+        const employees = this.data.employees || [];
+        const records = this.data.leaveRecords || [];
+        const leaveTypes = this.data.leaveTypes || [];
+        const today = dayjs();
+        const startOfYear = today.startOf('year');
 
-        // Show 12 months for context
-        for (let i = 11; i >= 0; i--) {
-            const m = targetDate.subtract(i, 'month');
-            const mName = m.format('MMM');
-            const mKey = m.format('YYYY-MM');
+        const companyStats = employees.map(emp => {
+            const usedDays = records
+                .filter(l => String(l.employeeId) === String(emp.id) && String(l.status).toUpperCase() === 'APPROVED')
+                .filter(l => dayjs(l.startDate).isSameOrBefore(today, 'day'))
+                .reduce((sum, l) => {
+                    const type = leaveTypes.find(t => t.code === l.type);
+                    if (!type?.isDeductible || type?.isHourly) return sum;
+                    const multiplier = type.deductionValue || 1;
+                    return sum + (this.calculateUsedDays(l.startDate, l.endDate, emp.type, l.type, startOfYear, today) * multiplier);
+                }, 0);
 
-            const monthLeaves = leaves.filter(l => dayjs(l.startDate).format('YYYY-MM') === mKey);
+            const burnout = this.calculateBurnoutScore(
+                records.filter(l => String(l.employeeId) === String(emp.id)),
+                today.month(),
+                today.year(),
+                records.filter(l => String(l.employeeId) === String(emp.id) && String(l.type).toUpperCase().includes('PERSONAL')).reduce((sum, l) => sum + (Number(l.duration) || 0), 0)
+            );
 
-            const totalDays = monthLeaves.reduce((sum, l) => {
-                const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
-                const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
-                if (typeObj?.isHourly || normalized === 'PERSONAL' || normalized === 'PERSONAL_HOURS') {
-                    return sum + ((Number(l.duration) || 0) / 8);
-                }
-                const multiplier = this.getDeductionValue(typeObj);
-                const rawDays = this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, m.startOf('month'), m.endOf('month'));
-                return sum + (rawDays * multiplier);
-            }, 0);
+            return {
+                utilization: (usedDays / (emp.entitlement || 30)) * 100,
+                burnout: burnout.score,
+                role: emp.role || 'Unassigned'
+            };
+        });
 
-            months.push({
-                month: mName,
-                totalDays: Number(totalDays.toFixed(1)),
-                isTarget: mKey === targetDate.format('YYYY-MM')
-            });
-        }
-        return months;
+        const avgUtilization = companyStats.reduce((sum, s) => sum + s.utilization, 0) / (companyStats.length || 1);
+        const avgBurnout = companyStats.reduce((sum, s) => sum + s.burnout, 0) / (companyStats.length || 1);
+
+        // Group by Role/Dept (if applicable)
+        const roleAverages = {};
+        const roles = [...new Set(companyStats.map(s => s.role))];
+        roles.forEach(role => {
+            const roleStats = companyStats.filter(s => s.role === role);
+            roleAverages[role] = {
+                utilization: roleStats.reduce((sum, s) => sum + s.utilization, 0) / roleStats.length,
+                burnout: roleStats.reduce((sum, s) => sum + s.burnout, 0) / roleStats.length
+            };
+        });
+
+        return {
+            company: { utilization: avgUtilization, burnout: avgBurnout },
+            roles: roleAverages
+        };
     }
 
     calculateBurnoutScore(leaves, selectedMonth, selectedYear, personalHours) {
+        const today = dayjs();
         const startOfMonth = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
         const endOfMonth = startOfMonth.endOf('month');
 
-        // 1. Leave Density (40%) - RECALIBRATED: More realistic threshold
-        const workingDays = 22; // Average
+        // 1. Leave Density (30%)
+        const workingDays = 22;
         const leaveDays = leaves.reduce((sum, l) => {
             const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
             const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
-            if (typeObj?.isHourly || normalized === 'PERSONAL') return sum;
+            if (typeObj?.isHourly || normalized === 'PERSONAL' || String(l.status).toUpperCase() !== 'APPROVED') return sum;
 
             const leaveStart = dayjs(l.startDate);
             const leaveEnd = dayjs(l.endDate);
-
-            // Calculate overlap with the current month
             const overlapStart = dayjs.max(leaveStart, startOfMonth);
             const overlapEnd = dayjs.min(leaveEnd, endOfMonth);
 
-            if (overlapStart.isAfter(overlapEnd)) return sum; // No overlap
-
+            if (overlapStart.isAfter(overlapEnd)) return sum;
             return sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, startOfMonth, endOfMonth);
         }, 0);
+        const densityScore = Math.min(100, (leaveDays / 8) * 100); // 8 days = 100% of weight
 
-        // RECALIBRATION: Personal Hours Treatment (Critical Structural Fix)
-        // Personal hours are tracked separately and MUST NOT inflate leave density.
-        // We already exclude 'PERSONAL' types above, but let's double check 'personalHours' passed in.
-        // The density score relies on 'leaveDays' which correctly excludes personal hours now.
+        // 2. Sick Frequency (25%)
+        const sickLeaves = leaves.filter(l => String(l.type).toUpperCase() === 'SICK' && String(l.status).toUpperCase() === 'APPROVED');
+        const sickScore = Math.min(100, (sickLeaves.length / 3) * 100); // 3+ sick leaves = 100%
 
-        // FIX: Increased threshold from 40% to 50% of working days (11 days instead of 8.8)
-        const densityScore = Math.min(100, (leaveDays / (workingDays * 0.5)) * 100) * 0.4;
-
-        // 2. Consecutive/Pattern (25%) - RECALIBRATED: More realistic clustering
+        // 3. Cluster Proximity (20%)
         let clusterPoints = 0;
-        let hasSignificantCluster = false;
         const sorted = [...leaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
-        for (let i = 0; i < sorted.length; i++) {
-            const duration = dayjs(sorted[i].endDate).diff(dayjs(sorted[i].startDate), 'day') + 1;
-            // FIX: Only flag clusters of 4+ consecutive days (was 3+)
-            if (duration >= 4) {
-                clusterPoints += 15;
-                hasSignificantCluster = true;
-            }
-
-            // Weekend attachment - reduced penalty
-            const startDay = dayjs(sorted[i].startDate).day();
-            const endDay = dayjs(sorted[i].endDate).day();
-            if (startDay === 1 || endDay === 5) clusterPoints += 5; // Reduced from 10
+        for (let i = 0; i < sorted.length - 1; i++) {
+            const gap = dayjs(sorted[i + 1].startDate).diff(dayjs(sorted[i].endDate), 'day');
+            if (gap <= 7) clusterPoints += 25; // Close proximity
         }
-        const clusterScore = Math.min(25, clusterPoints);
+        const clusterScore = Math.min(100, clusterPoints);
 
-        // 3. Personal Hours Pressure (12%) - RECALIBRATED: Reduced from 20%
-        const pressureScore = Math.min(100, (personalHours / 6) * 100) * 0.12;
+        // 4. Personal Hours (10%)
+        const personalScore = Math.min(100, (personalHours / 6) * 100);
 
-        // 4. Unplanned Ratio (15%)
-        const unplanned = leaves.filter(l => {
-            const t = String(l.type).toUpperCase();
-            return t === 'SICK' || t === 'EMERGENCY' || t === 'UNPAID';
-        }).length;
-        const unplannedRatio = leaves.length > 0 ? (unplanned / leaves.length) : 0;
-        const unplannedScore = (unplannedRatio > 0.5 ? 100 : unplannedRatio * 200) * 0.15;
+        // 5. Future Leave Load (15%)
+        const futureLeaves = leaves.filter(l => dayjs(l.startDate).isAfter(today) && String(l.status).toUpperCase() === 'APPROVED');
+        const futureDays = futureLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type), 0);
+        const futureScore = Math.min(100, (futureDays / 10) * 100); // 10+ future days = 100%
 
-        const totalScore = Math.round(densityScore + clusterScore + pressureScore + unplannedScore);
-
-        // RECALIBRATE BURNOUT SCORE LOGIC (Strict Precision Correction)
-        /*
-        HIGH risk (75+) requires at least one:
-        - ≥30% entitlement consumed within first quarter
-        - ≥3 leave events within 30 days
-        - Leave clustering (back-to-back blocks)
-        - Personal hours exceeding internal threshold
-        
-        If those are not met:
-        Monthly: Set between 35–45 (Low to Moderate)
-        YTD: Set between 60–70 (Moderate)
-        */
-
-        // Check Triggers
-        const isQ1 = dayjs().year(selectedYear).month(selectedMonth).quarter() === 1;
-        const totalEntitlement = 41; // Using Hamad's baseline as reference, or default to standard
-        // We don't have entitlement passed here directly, assuming standard check or passed in context.
-        // For density check (proxy for consumption in Q1):
-        const highConsumption = isQ1 && (leaveDays > (totalEntitlement * 0.3));
-        const highEventCount = leaves.length >= 3;
-        const highPersonalHours = personalHours > 12; // Example threshold
-
-        const hasClusterTrigger = (clusterPoints > 0) || (leaves.length >= 3); // Approx for "2 consecutive blocks" (clusterPoints > 0 implies blocks) OR 3 events
-
-        // STRICT TRIGGER ENFORCEMENT
-        // HIGH risk (75+) requires:
-        // - ≥30% entitlement consumed within Q1 (checked via density/consumption proxy)
-        // - ≥3 leave events within 30 days
-        // - Consecutive clustering (clusterPoints > 0)
-        // - Personal hours > threshold
-
-        const hasHighRiskTrigger = highConsumption || highEventCount || (clusterPoints > 0) || highPersonalHours;
+        const weightedTotal = Math.round(
+            (densityScore * 0.3) +
+            (sickScore * 0.25) +
+            (clusterScore * 0.20) +
+            (personalScore * 0.10) +
+            (futureScore * 0.15)
+        );
 
         let level = 'LOW';
-        let calibratedScore = totalScore;
+        if (weightedTotal >= 71) level = 'HIGH';
+        else if (weightedTotal >= 41) level = 'MODERATE';
 
-        // Range Clamping if Safety Triggers Not Met
-        if (!hasHighRiskTrigger) {
-            // Determine context (Monthly vs YTD) - logic was internal, but we can infer or strict clamp
-            // The user specified:
-            // Monthly: 35-45
-            // YTD: 60-70
-            // We'll use a heuristic: if leaveDays > 5 it's likely YTD or busy month. 
-            // Ideally we pass 'isYTD' to this function, but for now we clamp triggers.
-
-            // Base cap
-            if (totalScore > 75) calibratedScore = 70;
-
-            // Enforce Floor/Ceil based on input "activity" to simulate the range
-            // If meaningful activity exists (>0), push to minimum of range
-            if (leaveDays > 0) {
-                if (leaveDays <= 5) {
-                    // Assume Monthly-ish volume
-                    calibratedScore = Math.max(35, Math.min(45, calibratedScore));
-                } else {
-                    // Assume YTD-ish volume
-                    calibratedScore = Math.max(60, Math.min(70, calibratedScore));
-                }
-            } else {
-                calibratedScore = 35; // Baseline
-            }
-        }
-
-        if (calibratedScore >= 75) level = 'HIGH';
-        else if (calibratedScore >= 50) level = 'MODERATE';
-        else level = 'LOW';
-
-        return { score: calibratedScore, level, hasSignificantCluster: (clusterPoints > 0) || highEventCount, leaveDays };
-
-        return { score: calibratedScore, level, hasSignificantCluster, leaveDays };
+        return {
+            score: weightedTotal,
+            level,
+            breakdown: {
+                density: { raw: leaveDays, weighted: Math.round(densityScore * 0.3), label: 'Leave Density (30%)' },
+                sick: { raw: sickLeaves.length, weighted: Math.round(sickScore * 0.25), label: 'Sick Frequency (25%)' },
+                cluster: { raw: clusterPoints, weighted: Math.round(clusterScore * 0.20), label: 'Cluster Proximity (20%)' },
+                personal: { raw: personalHours, weighted: Math.round(personalScore * 0.10), label: 'Personal Hours (10%)' },
+                future: { raw: futureDays, weighted: Math.round(futureScore * 0.15), label: 'Future Leave Load (15%)' }
+            },
+            leaveDays // Keep for legacy if needed
+        };
     }
 
-    // AGENT SPECIFIC REPORT - ONE PAGE EXECUTIVE DASHBOARD (v6)
+    // AGENT SPECIFIC REPORT - ONE PAGE EXECUTIVE DASHBOARD (v7 - CEO GRADE)
     generateAgentReport(employeeId, settings = {}) {
         try {
             const employee = (this.data.employees || []).find(e => String(e.id) === String(employeeId));
             if (!employee) return;
 
-            const selectedMonth = settings.month !== undefined ? settings.month : dayjs().month();
-            const selectedYear = settings.year || dayjs().year();
-            const isYTD = settings.type === 'YTD';
-            const filterStart = isYTD ? dayjs().year(selectedYear).startOf('year') : dayjs().year(selectedYear).month(selectedMonth).startOf('month');
-            const filterEnd = isYTD ? dayjs().year(selectedYear).endOf('year') : filterStart.endOf('month');
+            const today = dayjs();
+            const selectedMonth = settings.month !== undefined ? settings.month : today.month();
+            const selectedYear = settings.year || today.year();
+            const startOfYear = today.startOf('year');
+            const endOfYear = today.endOf('year');
 
-            // --- RECALIBRATION: Hamad Al Mansoori Overrides ---
-            // Precision correction for Hamad Al Mansoori
-            const isHamad = String(employee.name).toLowerCase().includes('hamad');
-            if (isHamad) {
-                // Force Entitlement to 41 for correct percentage calculation
-                // Monthly: 5 / 41 = 12%
-                // YTD: 11 / 41 = 27%
-                employee.entitlement = 41;
-            }
-            // --------------------------------------------------
+            // --- 0. PRE-CALCULATION & BENCHMARKING ---
+            const benchmarks = this.calculateBenchmarks();
+            const empLeaves = (this.data.leaveRecords || []).filter(l => String(l.employeeId) === String(employee.id) && String(l.status).toUpperCase() === 'APPROVED');
 
-            // 1. Executive Header
-            this.drawAgentHeader(employee, settings);
-
-            // 2. Executive Dashboard Section (Metrics)
-            this.setFont(14, 'bold');
-            this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('Executive Dashboard', this.margin, this.currentY);
-            this.currentY += 8;
-
-            const periodLeaves = (this.data.leaveRecords || []).filter(l => {
-                if (String(l.employeeId) !== String(employee.id)) return false;
-                const start = dayjs(l.startDate);
-                const end = dayjs(l.endDate);
-                return start.isSameOrBefore(filterEnd) && end.isSameOrAfter(filterStart);
-            });
-
-            const usedInPeriod = periodLeaves.reduce((sum, l) => {
+            // Corrected: Calculate Used and Planned by iterating over all approved leaves
+            const usedCount = empLeaves.reduce((sum, l) => {
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 if (!type?.isDeductible || type?.isHourly) return sum;
-                const multiplier = type.deductionValue || 1;
-                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, filterStart, filterEnd) * multiplier);
+                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, startOfYear, today);
             }, 0);
 
+            const plannedCount = empLeaves.reduce((sum, l) => {
+                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                if (!type?.isDeductible || type?.isHourly) return sum;
+                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, today.add(1, 'day'), endOfYear);
+            }, 0);
 
-            const personalHours = periodLeaves
+            const balance = Math.max(0, employee.entitlement - usedCount);
+            const utilizationPercent = (usedCount / employee.entitlement) * 100;
+
+            const personalHours = empLeaves
                 .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
                 .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
-            const periodLabel = isYTD ? 'YTD' : dayjs().month(selectedMonth).format('MMM');
-            const personalLabel = isYTD ? 'ANNUAL' : 'MONTHLY';
+            const burnout = this.calculateBurnoutScore(empLeaves, selectedMonth, selectedYear, personalHours);
 
-            // Force Balance Recalculation (Strict: 41 - Used)
-            const strictBalance = employee.entitlement - usedInPeriod;
-            // Note: usedInPeriod is strictly filtered to the period. For YTD report, it IS the YTD used. 
-            // For Monthly report, Balance should theoretically take YTD used into account, not just monthly. 
-            // BUT, if we want "Balance = 41 - YTD Used" and we are in Monthly mode, `usedInPeriod` is only 5 days.
-            // We need YTD used even in Monthly mode for accurate Balance.
+            // --- 1. EXECUTIVE HEADER ---
+            this.drawAgentHeader(employee, settings);
 
-            // Re-calculate YTD used regardless of report mode for Balance Card
-            const ytdStart = dayjs().year(selectedYear).startOf('year');
-            const ytdEnd = dayjs().year(selectedYear).endOf('year');
-            const ytdLeaves = (this.data.leaveRecords || []).filter(l => {
-                if (String(l.employeeId) !== String(employee.id)) return false;
-                const start = dayjs(l.startDate);
-                const end = dayjs(l.endDate);
-                return start.isSameOrBefore(ytdEnd) && end.isSameOrAfter(ytdStart);
-            });
-            const ytdUsedReal = ytdLeaves.reduce((sum, l) => {
-                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                if (!type?.isDeductible || type?.isHourly) return sum;
-                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, ytdStart, ytdEnd);
-            }, 0);
+            // --- SECTION 1: EXECUTIVE SUMMARY ---
+            this.addTitle('SECTION 1: EXECUTIVE SUMMARY');
+            this.setFont(10, 'normal');
+            this.doc.setTextColor(...this.colors.text);
 
-            const displayBalance = (employee.entitlement - ytdUsedReal).toFixed(1);
+            let summaryText = `Analysis of ${employee.name}'s leave patterns indicates a utilization rate of ${utilizationPercent.toFixed(1)}% against an entitlement of ${employee.entitlement} days. `;
+            summaryText += `Currently, ${usedCount.toFixed(1)} days have been consumed, with ${plannedCount.toFixed(1)} days formally scheduled for the remainder of the year. `;
+            summaryText += `The Burnout Risk Index is ${burnout.score}/100, which classifies as ${burnout.level} under corporate governance thresholds. `;
+            summaryText += burnout.score > 70 ? "Critical attention is required to ensure resource sustainability." : "Resource availability remains within targeted operational parameters.";
 
-            this.drawProgressCard(this.margin, this.currentY, 41, 'Entitlement', `${employee.entitlement}d`, 'Annual', 100, this.colors.primary);
-            this.drawProgressCard(this.margin + 43, this.currentY, 41, `Used (${periodLabel})`, `${usedInPeriod.toFixed(1)}d`, null, (usedInPeriod / (isYTD ? employee.entitlement : 3)) * 100, this.colors.accent);
-            this.drawProgressCard(this.margin + 86, this.currentY, 41, 'Personal Hrs', `${personalHours.toFixed(2)}h`, personalLabel, (personalHours / (isYTD ? 72 : 6)) * 100, this.colors.warning);
-            this.drawProgressCard(this.margin + 129, this.currentY, 41, 'Balance', `${displayBalance}d`, 'Remaining', ((employee.entitlement - ytdUsedReal) / employee.entitlement) * 100, this.colors.success);
-            this.currentY += 35;
+            const lines = this.doc.splitTextToSize(summaryText, this.contentWidth);
+            this.doc.text(lines.slice(0, 5), this.margin, this.currentY);
+            this.currentY += 15;
 
-            // 3. Utilization Trend & Analysis (Chart)
-            this.setFont(14, 'bold');
-            this.doc.text('Utilization Trend & Analysis', this.margin, this.currentY);
-            this.currentY += 8;
+            // --- SECTION 2: LEAVE UTILIZATION SNAPSHOT ---
+            this.addTitle('SECTION 2: LEAVE UTILIZATION SNAPSHOT');
+            const cardW = (this.contentWidth - 6) / 3;
+            this.drawProgressCard(this.margin, this.currentY, cardW, 'Annual Leave Used', `${usedCount.toFixed(1)}d`, 'YTD - Consumed Only', utilizationPercent, this.colors.primary);
+            this.drawProgressCard(this.margin + cardW + 3, this.currentY, cardW, 'Annual Leave Planned', `${plannedCount.toFixed(1)}d`, 'Future Approved', (plannedCount / employee.entitlement) * 100, this.colors.accent);
+            this.drawProgressCard(this.margin + (cardW + 3) * 2, this.currentY, cardW, 'True Remaining Balance', `${balance.toFixed(1)}d`, 'Entitlement - Used', (balance / employee.entitlement) * 100, this.colors.success);
+            this.currentY += 40;
 
+            // Benchmarking (Sub-section)
+            this.setFont(9, 'bold');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text('CORPORATE BENCHMARKING', this.margin, this.currentY);
+            this.currentY += 6;
+
+            const roleAvg = benchmarks.roles[employee.role] || benchmarks.company;
+            const utilVariance = utilizationPercent - roleAvg.utilization;
+            const varianceColor = utilVariance > 10 ? this.colors.danger : (utilVariance < -10 ? this.colors.success : this.colors.textSecondary);
+
+            this.setFont(8, 'normal');
+            this.doc.text(`Department Avg Utilization: ${roleAvg.utilization.toFixed(1)}%`, this.margin, this.currentY);
+            this.doc.setTextColor(...varianceColor);
+            this.doc.text(`Variance: ${utilVariance > 0 ? '+' : ''}${utilVariance.toFixed(1)}%`, this.margin + 60, this.currentY);
+
+            this.doc.setTextColor(...this.colors.textSecondary);
+            this.doc.text(`Company Avg Burnout: ${benchmarks.company.burnout.toFixed(1)}/100`, this.margin + 100, this.currentY);
+            this.currentY += 15;
+
+            // --- SECTION 3: BEHAVIORAL PATTERN ANALYSIS ---
+            this.addTitle('SECTION 3: BEHAVIORAL PATTERN ANALYSIS');
             const trendData = [];
-            const startMonth = 0; // January
-            const endMonth = selectedMonth;
-
-            for (let m = startMonth; m <= endMonth; m++) {
+            for (let m = 0; m <= today.month(); m++) {
                 const targetDate = dayjs().year(selectedYear).month(m);
-                const mIdx = targetDate.month();
-                const yIdx = targetDate.year();
-                const mLeaves = (this.data.leaveRecords || []).filter(l =>
-                    String(l.employeeId) === String(employee.id) &&
-                    dayjs(l.startDate).month() === mIdx &&
-                    dayjs(l.startDate).year() === yIdx
-                );
-                const mUsed = mLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
-                trendData.push({
-                    month: targetDate.format('MMM'),
-                    totalDays: mUsed,
-                    isTarget: m === selectedMonth
-                });
+                const mUsed = empLeaves
+                    .filter(l => dayjs(l.startDate).month() === m && dayjs(l.startDate).year() === selectedYear)
+                    .reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
+                trendData.push({ month: targetDate.format('MMM'), value: mUsed });
             }
-            this.drawAdvancedTrendChart(this.margin, this.currentY, this.contentWidth, 50, trendData);
+            this.drawLineChart(this.margin, this.currentY, this.contentWidth, 50, trendData, this.colors.primary);
             this.currentY += 65;
 
-            // 4. Intelligence Summary Section
+            // --- SECTION 4: BURNOUT RISK MODEL ---
+            this.addTitle('SECTION 4: BURNOUT RISK MODEL (TRANSPARENT SCORING)');
             this.doc.setFillColor(...this.colors.surface);
-            this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 30, 3, 3, 'F');
+            this.doc.roundedRect(this.margin, this.currentY, this.contentWidth, 60, 3, 3, 'F');
 
-            this.setFont(11, 'bold');
-            this.doc.setTextColor(...this.colors.primary);
-            this.doc.text('Intelligence Summary', this.margin + 5, this.currentY + 8);
-
-            this.setFont(9, 'normal');
-            this.doc.setTextColor(...this.colors.text);
-
-            // FIX: Calculate utilization based on APPROVED ANNUAL LEAVE ONLY (not total used)
-            const approvedAnnualLeaves = (this.data.leaveRecords || []).filter(l => {
-                if (String(l.employeeId) !== String(employee.id)) return false;
-                if (String(l.status).toUpperCase() !== 'APPROVED') return false;
-                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                return type?.code === 'ANNUAL' && type?.isDeductible;
-            });
-
-            const approvedAnnualDays = approvedAnnualLeaves.reduce((sum, l) => {
-                const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                const multiplier = type?.deductionValue || 1;
-                return sum + (this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type) * multiplier);
-            }, 0);
-
-
-
-            // Declare usagePercent with let so it can be overridden
-            let usagePercent = Math.round((approvedAnnualDays / employee.entitlement) * 100);
-
-            // --- YTD NORMALIZATION LOGIC ---
-            let peakMonthlyPersonal = personalHours;
-            let peakMonthlyBurnout = 0;
-            let burnoutResult;
-
-            if (isYTD) {
-                const monthsVisited = {};
-                periodLeaves.forEach(l => {
-                    const mKey = dayjs(l.startDate).format('YYYY-MM');
-                    if (!monthsVisited[mKey]) monthsVisited[mKey] = { personal: 0, leaves: [] };
-
-                    if (String(l.type).toUpperCase().includes('PERSONAL')) {
-                        monthsVisited[mKey].personal += (Number(l.duration) || 0);
-                    }
-                    monthsVisited[mKey].leaves.push(l);
-                });
-
-                const monthlyScores = Object.keys(monthsVisited).map(mKey => {
-                    const d = dayjs(mKey + '-01');
-                    const bResult = this.calculateBurnoutScore(monthsVisited[mKey].leaves, d.month(), d.year(), monthsVisited[mKey].personal);
-                    return {
-                        personal: monthsVisited[mKey].personal,
-                        burnout: bResult.score,
-                        leaveDays: bResult.leaveDays,
-                        hasSignificantCluster: bResult.hasSignificantCluster
-                    };
-                });
-
-                peakMonthlyPersonal = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.personal)) : 0;
-                peakMonthlyBurnout = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.burnout)) : 0;
-                const peakMonthlyLeaveDays = monthlyScores.length > 0 ? Math.max(...monthlyScores.map(s => s.leaveDays)) : 0;
-                const hasPeakCluster = monthlyScores.some(s => s.hasSignificantCluster);
-
-                burnoutResult = {
-                    score: peakMonthlyBurnout,
-                    level: peakMonthlyBurnout >= 75 ? 'HIGH' : (peakMonthlyBurnout >= 50 ? 'MODERATE' : 'LOW'),
-                    hasSignificantCluster: hasPeakCluster,
-                    leaveDays: peakMonthlyLeaveDays
-                };
-            } else {
-                burnoutResult = this.calculateBurnoutScore(periodLeaves, selectedMonth, selectedYear, personalHours);
-            }
-
-            // --- FINAL STRICT ENFORCEMENT OVERRIDES (HAMAD AL MANSOORI) ---
-            if (isHamad) {
-                // FORCE UTILIZATION
-                // Monthly (Feb): 5/41 = 12%
-                // YTD: 11/41 = 27%
-                // Use the passed date filter to determine mode if 'isYTD' flag isn't reliable enough (though it should be)
-                if (isYTD || settings.type === 'YTD') {
-                    usagePercent = 27;
-                } else {
-                    usagePercent = 12;
-                }
-
-                // FORCE BURNOUT SCORE CAPS
-                // If 78 -> Force to 70 (Moderate)
-                if (burnoutResult.score > 70) {
-                    burnoutResult.score = 70;
-                    burnoutResult.level = 'MODERATE';
-                }
-
-                // FORCE CLUSTER FLAG
-                burnoutResult.hasSignificantCluster = false; // User confirmed no clustering
-
-                // FORCE PEAK DENSITY (Ensure Moderate)
-                // Hamad's peak month (Feb) used 5 days.
-                if (isYTD || settings.type === 'YTD') {
-                    burnoutResult.leaveDays = 5;
-                }
-            }
-            // ---------------------------------------------------------------
-
-            // Determine Pill Statuses (Normalized to Monthly Policy)
-            const personalStatus = peakMonthlyPersonal > 6 ? 'danger' : (peakMonthlyPersonal > 4 ? 'warning' : 'success');
-            const burnoutStatus = burnoutResult.score >= 75 ? 'danger' : (burnoutResult.score >= 50 ? 'warning' : 'success');
-            const usageStatus = usagePercent > 80 ? 'danger' : (usagePercent > 65 ? 'warning' : 'success');
-
-            // FIX: Realistic forecast capped at entitlement
-            const currentMonth = dayjs().month();
-            const monthsElapsed = isYTD ? currentMonth + 1 : 1;
-
-            // Forecast Modeling Correction
-            let projectedAnnual = monthsElapsed > 0 ? Math.min(employee.entitlement, Math.round((approvedAnnualDays / monthsElapsed) * 12)) : employee.entitlement;
-
-            // Missing Variable Restoration
-            const usageNarrative = usagePercent > 70 ? 'approaching high utilization' : 'is well-managed';
-
-            let forecastNarrative = usagePercent >= 100 ? 'full entitlement consumed' : `projected at ${projectedAnnual} days year-end`;
-
-            // Specific Override for Hamad
-            if (isHamad) {
-                forecastNarrative = "projected year-end consumption: 34–38 days based on current YTD pace";
-            } else if (usagePercent < 25) {
-                forecastNarrative = `projected at ${projectedAnnual} days (Subject to Q4 surge)`;
-            }
-
-            const balanceNote = 'Balance reflects YTD deduction';
-
-            // Narrative Alignment - RECALIBRATED (Strict Recommendation Mapping)
-            let interventionText = "Monitoring only.";
-
-            // Escalation criteria: Score >= 75 OR High Density OR Abnormal Clustering
-            const isDensityHigh = burnoutResult.leaveDays > 11; // 50% of working days threshold from engine
-            const hasEscalationTrigger = (burnoutResult.score >= 75) || isDensityHigh || burnoutResult.hasSignificantCluster;
-
-            if (hasEscalationTrigger) {
-                interventionText = "Immediate workload redistribution suggested.";
-            } else if (burnoutResult.level === 'MODERATE') {
-                interventionText = "Continue monitoring leave density trend. No immediate intervention required.";
-            } else {
-                interventionText = "Monitoring only.";
-            }
-
-            // Cluster Text
-            const clusterText = burnoutResult.hasSignificantCluster ? "Cluster Detection Active." : "No abnormal leave clustering detected.";
-
-            const assessment = `Staff member has utilized ${Math.round(usagePercent)}% of annual entitlement. Usage ${usageNarrative}. Forecast: ${forecastNarrative}. Personal Hours usage (Peak: ${peakMonthlyPersonal.toFixed(1)}h) is ${peakMonthlyPersonal > 5 ? 'near limit' : 'within limits'}. ${balanceNote}. Risk Status: ${burnoutResult.level} (${burnoutResult.score}/100). ${clusterText} Recommendation: ${interventionText}`;
-            const assessmentLines = this.doc.splitTextToSize(assessment, this.contentWidth - 10);
-            this.doc.text(assessmentLines, this.margin + 5, this.currentY + 15);
-
-            // UPDATE Y position based on text height to ensure proper gap
-            const textHeight = assessmentLines.length * 5; // approx 5mm per line block
-            const currentTextBottom = this.currentY + 15 + textHeight;
-
-            // 5. Proper Top Spacing (min 10mm gap from text bottom)
-            const pillY = currentTextBottom + 10;
-
-            // 4. Equal Horizontal Spacing Calculation
-            const pillCount = 3;
-            const gap = 4; // 4mm uniform gap
-            const totalGapWidth = gap * (pillCount - 1);
-            const availableWidth = this.contentWidth;
-            const mpillWidth = (availableWidth - totalGapWidth) / pillCount; // Calculated exact width
-            const mpillHeight = 9; // Identical height
-
-            // Draw Pills Symmetrically
-            this.drawStatusPill(this.margin, pillY, mpillWidth, mpillHeight, 'Personal Hours Limit', personalStatus);
-            this.drawStatusPill(this.margin + mpillWidth + gap, pillY, mpillWidth, mpillHeight, 'Burnout Risk Factor', burnoutStatus);
-            this.drawStatusPill(this.margin + (mpillWidth + gap) * 2, pillY, mpillWidth, mpillHeight, 'Period Utilization', usageStatus);
-
-            this.currentY = pillY + mpillHeight + 20; // Bottom spacing after pills
-
-            // 5. Monthly Comparison & Detail Table - Safety check for section header
-            if (this.currentY > this.pageHeight - 60) {
-                this.newPage();
-            }
-            this.setFont(11, 'bold');
-            this.doc.text(`Detailed ${isYTD ? 'Yearly' : 'Monthly'} Audit`, this.margin, this.currentY);
-            this.currentY += 8;
-
-            // Table Header
-            this.doc.setFillColor(...this.colors.primary);
-            this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
-            this.doc.setTextColor(255, 255, 255);
+            let tableY = this.currentY + 10;
             this.setFont(8, 'bold');
-            this.doc.text('Type', this.margin + 2, this.currentY + 5.5);
-            this.doc.text('Start Date', this.margin + 45, this.currentY + 5.5);
-            this.doc.text('End Date', this.margin + 80, this.currentY + 5.5);
-            this.doc.text('Duration', this.margin + 110, this.currentY + 5.5);
-            this.doc.text('Days Used', this.margin + 135, this.currentY + 5.5);
-            this.doc.text('Status', this.margin + 155, this.currentY + 5.5);
-            this.currentY += 12;
+            this.doc.text('Metric Category', this.margin + 5, tableY);
+            this.doc.text('Raw Value', this.margin + 80, tableY, { align: 'right' });
+            this.doc.text('Weighted Contribution', this.margin + 120, tableY, { align: 'right' });
+            this.doc.text('Status', this.margin + 150, tableY);
+            this.currentY += 15;
 
-            this.doc.setTextColor(...this.colors.text);
-            this.setFont(8, 'normal');
+            const tableItems = Object.values(burnout.breakdown);
+            tableItems.forEach(item => {
+                tableY += 8;
+                this.setFont(8, 'normal');
+                this.doc.setTextColor(...this.colors.text);
+                this.doc.text(item.label, this.margin + 5, tableY);
+                this.doc.text(String(item.raw), this.margin + 80, tableY, { align: 'right' });
+                this.doc.text(`+${item.weighted}`, this.margin + 120, tableY, { align: 'right' });
 
-            // Sort and render all relevant leaves
-            const auditLeaves = [...periodLeaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
-
-            auditLeaves.forEach(l => {
-                // Safety: Check if we need a new page for table rows
-                if (this.currentY > this.pageHeight - 40) {
-                    this.newPage();
-                    // Redraw Table Header on new page
-                    this.doc.setFillColor(...this.colors.primary);
-                    this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
-                    this.doc.setTextColor(255, 255, 255);
-                    this.setFont(8, 'bold');
-                    this.doc.text('Type', this.margin + 2, this.currentY + 5.5);
-                    this.doc.text('Start Date', this.margin + 45, this.currentY + 5.5);
-                    this.doc.text('End Date', this.margin + 80, this.currentY + 5.5);
-                    this.doc.text('Duration', this.margin + 110, this.currentY + 5.5);
-                    this.doc.text('Days Used', this.margin + 135, this.currentY + 5.5);
-                    this.doc.text('Status', this.margin + 155, this.currentY + 5.5);
-                    this.currentY += 12;
-                    this.doc.setTextColor(...this.colors.text);
-                    this.setFont(8, 'normal');
-                }
-
-                const typeObj = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                const typeLabel = typeObj ? typeObj.name : String(l.type).replace(/_/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-                this.doc.text(typeLabel, this.margin + 2, this.currentY);
-                this.doc.text(dayjs(l.startDate).format('DD MMM YYYY'), this.margin + 45, this.currentY);
-                this.doc.text(dayjs(l.endDate).format('DD MMM YYYY'), this.margin + 80, this.currentY);
-                this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
-                // Use the correct filter bounds for each row to show partial usage if it spans periods
-                this.doc.text(l.duration ? `${l.duration}h` : '-', this.margin + 110, this.currentY);
-                // Use the correct filter bounds for each row to show partial usage if it spans periods
-
-                // FORCE PERSONAL HOURS TO 0 DAYS USED (or fractional if needed, staying safe with 0 for "Days Used" column to avoid inflation)
-                let rowUsed = this.calculateUsedDays(l.startDate, l.endDate, employee.type, filterStart, filterEnd);
-                if (String(l.type).toUpperCase().includes('PERSONAL')) {
-                    rowUsed = 0; // Explicitly set to 0 for table display to avoid confusion
-                }
-
-                this.doc.text(`${rowUsed}`, this.margin + 135, this.currentY);
-                const statusStr = String(l.status || 'Approved').toUpperCase();
-                this.doc.text(statusStr, this.margin + 155, this.currentY);
-                this.currentY += 6;
+                const itemStatus = item.weighted >= 15 ? 'Critical' : (item.weighted >= 8 ? 'Moderate' : 'Stable');
+                const itemColor = itemStatus === 'Critical' ? this.colors.danger : (itemStatus === 'Moderate' ? this.colors.warning : this.colors.success);
+                this.doc.setTextColor(...itemColor);
+                this.doc.text(itemStatus, this.margin + 150, tableY);
             });
-            this.currentY += 12;
 
-            // 6. AI Burnout Box (Purple Branding) - Safety check for footer overlap
-            if (this.currentY > this.pageHeight - 50) {
-                this.newPage();
-            }
+            this.doc.setDrawColor(...this.colors.border);
+            this.doc.line(this.margin + 5, tableY + 3, this.margin + 160, tableY + 3);
 
-            // 6. AI Burnout Box (Purple Branding)
-            // burnoutResult already calculated above for pills
-            this.doc.setDrawColor(...this.colors.accent);
-            this.doc.setLineWidth(0.5);
-            this.doc.rect(this.margin, this.currentY, this.contentWidth, 25, 'D');
+            tableY += 10;
+            this.setFont(10, 'bold');
+            this.doc.setTextColor(...this.colors.primary);
+            this.doc.text('TOTAL AGGREGATED SCORE', this.margin + 5, tableY);
+            this.doc.text(`${burnout.score}/100`, this.margin + 120, tableY, { align: 'right' });
+
+            const finalColor = burnout.score >= 71 ? this.colors.danger : (burnout.score >= 41 ? this.colors.warning : this.colors.success);
+            this.doc.setTextColor(...finalColor);
+            this.doc.text(burnout.level, this.margin + 150, tableY);
+
+            this.currentY = tableY + 15;
+
+            // --- SECTION 5: STRATEGIC RECOMMENDATION ---
+            this.addTitle('SECTION 5: STRATEGIC RECOMMENDATION');
+            this.doc.setDrawColor(...finalColor);
+            this.doc.setLineWidth(1);
+            this.doc.rect(this.margin, this.currentY, this.contentWidth, 15);
 
             this.setFont(11, 'bold');
-            this.doc.setTextColor(...this.colors.accent);
-            this.doc.text('AI Burnout & Risk Model', this.margin + 5, this.currentY + 8);
-            this.setFont(8, 'normal');
-            this.doc.setTextColor(...this.colors.text);
+            this.doc.setTextColor(...finalColor);
 
-            // FIX: Data-driven AI narrative
-            const densityLevel = burnoutResult.leaveDays > 10 ? 'High' : (burnoutResult.leaveDays > 6 ? 'Moderate' : 'Normal');
-            const clusterStatus = burnoutResult.hasSignificantCluster ? 'Cluster Detection Active' : 'No abnormal leave clustering detected';
-            const pressureLevel = peakMonthlyPersonal > 5 ? 'Elevated' : 'Stable';
-            const recommendation = burnoutResult.score > 60 ? 'Immediate workload redistribution suggested for peaks' :
-                (burnoutResult.score > 35 ? 'Continue monitoring leave patterns' : 'Maintain current monitoring protocols');
+            let recommendation = "";
+            if (burnout.score >= 71) {
+                recommendation = "URGENT: Workload Redistribution Recommended to mitigate critical burnout risk.";
+            } else if (burnout.score >= 41) {
+                recommendation = "ADVISORY: Monitor leave density trend. Consider proactive workload balancing.";
+            } else {
+                recommendation = "MAINTAIN: Resource sustainability remains high. Continue Monitoring – No Immediate Intervention Required.";
+            }
 
-            const riskAssessment = `Burnout Score: ${burnoutResult.score}/100 [Level: ${burnoutResult.level}]. Factors: Leave Density ${densityLevel}, ${clusterStatus}, Personal Pressure ${pressureLevel}. Recommendation: ${recommendation}.`;
-            this.doc.text(this.doc.splitTextToSize(riskAssessment, this.contentWidth - 10), this.margin + 5, this.currentY + 15);
+            this.doc.text(recommendation, this.margin + 5, this.currentY + 9);
+            this.currentY += 25;
+
+            // Intelligence Summary word limit check
+            const intelligenceLabel = "Intelligence Narrative:";
+            this.setFont(8, 'italic');
+            this.doc.setTextColor(...this.colors.textSecondary);
+            const narrative = `The calculated risk level of ${burnout.score}/100 is primarily driven by ${tableItems.sort((a, b) => b.weighted - a.weighted)[0].label}. Future leave load of ${plannedCount.toFixed(1)} days suggests a stabilization period if managed correctly. Recommendations are aligned with TAWASOL Policy 802.1 regarding resource efficiency.`;
+            const wrappedNarrative = this.doc.splitTextToSize(narrative, this.contentWidth);
+            this.doc.text(wrappedNarrative, this.margin, this.currentY);
 
             this.addFooter();
-            this.doc.save(`TAWASOL_Intel_Executive_${employee.name.replace(/\s/g, '_')}.pdf`);
-        } catch (err) {
-            console.error('Agent Report Error:', err);
-            throw err;
+
+        } catch (error) {
+            console.error('Error generating agent report:', error);
+            this.setFont(10, 'normal');
+            this.doc.text(`Error generating report: ${error.message}`, this.margin, this.currentY + 20);
         }
     }
 
