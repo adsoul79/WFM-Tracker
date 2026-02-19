@@ -807,6 +807,16 @@ class PDFReportGenerator {
 
             const burnout = this.calculateBurnoutScore(empLeaves, selectedMonth, selectedYear, personalHours);
 
+            let recommendation = "";
+            if (burnout.score >= 71) {
+                recommendation = "Workload Redistribution Recommended to mitigate critical burnout risk.";
+            } else if (burnout.score >= 41) {
+                recommendation = "Monitor leave density trend and consider proactive workload balancing.";
+            } else {
+                recommendation = "Maintain current monitoring – no immediate intervention required.";
+            }
+            this.sharedRecommendation = recommendation;
+
             // --- 1. EXECUTIVE HEADER ---
             this.drawAgentHeader(employee, settings);
 
@@ -1043,7 +1053,7 @@ class PDFReportGenerator {
             summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
             summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
             summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
-            summaryText += `Recommendation: ${recommendation}`;
+            summaryText += `Recommendation: ${this.sharedRecommendation}`;
 
             this.setFont(10, 'normal');
             this.doc.setTextColor(...this.colors.text);
