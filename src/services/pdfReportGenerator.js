@@ -303,7 +303,13 @@ class PDFReportGenerator {
         this.doc.setTextColor(180, 180, 180);
         const generatedDate = dayjs().format('DD MMM YYYY');
         const isYTD = settings.type === 'YTD';
-        const periodText = isYTD ? `2026 ANNUAL GOVERNANCE REPORT` : dayjs().month(settings.month).year(settings.year).format('MMMM YYYY').toUpperCase();
+
+        // Robust period text generation to avoid Day.js chain errors in minified environments
+        const months = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+        const monthName = settings.month !== undefined ? months[settings.month] : dayjs().format('MMMM').toUpperCase();
+        const yearNum = settings.year || dayjs().year();
+        const periodText = isYTD ? `2026 ANNUAL GOVERNANCE REPORT` : `${monthName} ${yearNum}`;
+
         this.doc.text(`${generatedDate} | PERIOD: ${periodText}`, 50, 34);
 
         this.currentY = headerHeight + 15;
@@ -1065,7 +1071,8 @@ class PDFReportGenerator {
             if (!skipSave) {
                 this.addFooter();
                 const isYTD = settings.type === 'YTD';
-                const suffix = isYTD ? 'YTD' : dayjs().month(settings.month).format('MMMM').toUpperCase();
+                const monthsNames = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+                const suffix = isYTD ? 'YTD' : monthsNames[settings.month] || 'REPORT';
                 const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
                 this.doc.save(fileName);
             }
@@ -1081,7 +1088,7 @@ class PDFReportGenerator {
      * GENERATE COMPREHENSIVE ANNUAL INTELLIGENCE DOSSIER
      * Merges 12 Monthly Reports + 1 YTD Executive Summary into a single PDF
      */
-    generateComprehensiveEmployeeReport(employeeId) {
+    generateComprehensiveEmployeeReport(employeeId, skipSave = false) {
         try {
             const employee = (this.data.employees || []).find(e => String(e.id) === String(employeeId));
             if (!employee) throw new Error("Employee not found");
@@ -1099,12 +1106,48 @@ class PDFReportGenerator {
             this.generateAgentReport(employeeId, { type: 'YTD' }, true);
 
             // 3. Finalize
-            this.addFooter(); // Add footers to all 13 pages once
-            const fileName = `Leave_Annual_Dossier_${employee.name.toUpperCase()}_2026.pdf`;
-            this.doc.save(fileName);
+            if (!skipSave) {
+                this.addFooter(); // Add footers to all 13 pages once
+                const fileName = `Leave_Annual_Dossier_${employee.name.toUpperCase()}_2026.pdf`;
+                this.doc.save(fileName);
+            }
 
         } catch (error) {
             console.error('Comprehensive Report Engine Failure:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * GENERATE MASTER MERGED REPORT
+     * Single PDF containing reports for multiple employees
+     */
+    generateMasterBulkReport(employeeIds, settings) {
+        try {
+            console.log(`Generating Master Merged Report for ${employeeIds.length} agents...`);
+
+            employeeIds.forEach((id, index) => {
+                const employee = (this.data.employees || []).find(e => String(e.id) === String(id));
+                if (!employee) return;
+
+                if (index > 0) this.newPage();
+
+                if (settings.type === 'Comprehensive') {
+                    // This handles 12 months + YTD internally
+                    this.generateComprehensiveEmployeeReport(id, true);
+                } else {
+                    this.generateAgentReport(id, settings, true);
+                }
+            });
+
+            // Final Global Add Footer & Save
+            this.addFooter();
+            const suffix = settings.type === 'Comprehensive' ? 'ANNUAL_DOSSIERS' : 'BULK_EXECUTIVE_SUMMARIES';
+            const fileName = `TAWASOL_Master_Intelligence_Export_${suffix}_${dayjs().format('YYYYMMDD')}.pdf`;
+            this.doc.save(fileName);
+
+        } catch (error) {
+            console.error('Master Bulk Merged Report Failure:', error);
             throw error;
         }
     }
@@ -1252,7 +1295,9 @@ class PDFReportGenerator {
         let gridY = this.currentY;
 
         for (let row = 0; row < 3; row++) {
-            const monthLabel = today.add(row, 'month').format('MMMM');
+            const monthsNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            const targetDate = today.add(row, 'month');
+            const monthLabel = monthsNames[targetDate.month()];
             this.setFont(8, 'bold');
             this.doc.setTextColor(...this.colors.textSecondary);
             this.doc.text(monthLabel, this.margin, gridY - 2);
@@ -1284,8 +1329,9 @@ class PDFReportGenerator {
         this.currentY += 25;
 
         // Seasonal Stress Line Chart
+        const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const chartData = monteCarlo.seasonalStress.map((s, i) => ({
-            label: dayjs().month(i).format('MMM'),
+            label: monthsShort[i],
             value: s
         }));
         this.drawLineChart(this.margin, this.currentY, this.contentWidth, 40, chartData, this.colors.accent);

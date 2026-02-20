@@ -551,20 +551,15 @@ const Reports = () => {
             };
 
             if (selectedEmpId === 'all') {
-                employees.forEach((emp, index) => {
-                    setTimeout(() => {
-                        const generator = new PDFReportGenerator(data);
-                        if (specificReportType === 'Comprehensive') {
-                            generator.generateComprehensiveEmployeeReport(emp.id);
-                        } else {
-                            generator.generateAgentReport(emp.id, {
-                                month: reportMonth,
-                                year: reportYear,
-                                type: specificReportType
-                            });
-                        }
-                    }, index * 1000); // 1s stagger to prevent browser lockup
-                });
+                const generator = new PDFReportGenerator(data);
+                generator.generateMasterBulkReport(
+                    employees.map(emp => emp.id),
+                    {
+                        month: reportMonth,
+                        year: reportYear,
+                        type: specificReportType
+                    }
+                );
             } else {
                 const generator = new PDFReportGenerator(data);
                 if (specificReportType === 'Comprehensive') {
