@@ -1002,8 +1002,8 @@ class PDFReportGenerator {
             const auditTitle = isMonthly ? `DETAILED MONTHLY AUDIT (${monthsNames[selectedMonth]})` : 'DETAILED YEARLY AUDIT';
             this.addTitle(auditTitle);
 
-            const headers = ['Type', 'Start Date', 'End Date', 'Dur', 'Used', 'Status'];
-            const colWidths = [45, 30, 30, 15, 15, 35];
+            const headers = ['Type', 'Start Date', 'End Date', 'Dur', 'Status'];
+            const colWidths = [45, 30, 30, 30, 35]; // Removed colWidths[4] and balanced Dur to 30
 
             this.doc.setFillColor(...this.colors.primary);
             this.doc.rect(this.margin, this.currentY, this.contentWidth, 8, 'F');
@@ -1077,21 +1077,17 @@ class PDFReportGenerator {
                 const monthStart = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).startOf('month') : null;
                 const monthEnd = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).endOf('month') : null;
 
-                // BACKEND CORRECTION: Standardize Duration (Dur) to calendar length (End - Start + 1)
-                const displayDur = (l.startDate && l.endDate) ? dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1 : 0;
-                this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
-
-                // BACKEND CORRECTION: Personal Hours to Hours Display (e.g., 1.93h)
+                // BACKEND MAPPING: Map Hours to Dur for Personal, else map Calendar Duration
                 const typeObj = (this.data.leaveTypes || []).find(t => t.code === l.type);
-                let usedD = 0;
-                if (isApproved) {
-                    if (typeObj?.isHourly || String(l.type).toUpperCase().includes('PERSONAL')) {
-                        usedD = `${l.duration}h`;
-                    } else {
-                        usedD = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
-                    }
+                let displayDur = "";
+
+                if (typeObj?.isHourly || String(l.type).toUpperCase().includes('PERSONAL')) {
+                    displayDur = `${l.duration}h`; // Move Used Hours into Dur column
+                } else {
+                    displayDur = (l.startDate && l.endDate) ? dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1 : 0;
                 }
-                this.doc.text(String(usedD), auditX, this.currentY); auditX += colWidths[4];
+
+                this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
                 this.doc.text(displayStatus, auditX, this.currentY);
                 this.currentY += 8;
             });
