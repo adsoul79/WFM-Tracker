@@ -551,14 +551,30 @@ const Reports = () => {
             };
             const generator = new PDFReportGenerator(data);
 
-            if (specificReportType === 'Comprehensive') {
-                generator.generateComprehensiveEmployeeReport(selectedEmpId);
-            } else {
-                generator.generateAgentReport(selectedEmpId, {
-                    month: reportMonth,
-                    year: reportYear,
-                    type: specificReportType
+            if (selectedEmpId === 'all') {
+                employees.forEach((emp, index) => {
+                    setTimeout(() => {
+                        if (specificReportType === 'Comprehensive') {
+                            generator.generateComprehensiveEmployeeReport(emp.id);
+                        } else {
+                            generator.generateAgentReport(emp.id, {
+                                month: reportMonth,
+                                year: reportYear,
+                                type: specificReportType
+                            });
+                        }
+                    }, index * 1000); // 1s stagger to prevent browser lockup
                 });
+            } else {
+                if (specificReportType === 'Comprehensive') {
+                    generator.generateComprehensiveEmployeeReport(selectedEmpId);
+                } else {
+                    generator.generateAgentReport(selectedEmpId, {
+                        month: reportMonth,
+                        year: reportYear,
+                        type: specificReportType
+                    });
+                }
             }
         };
 
@@ -578,6 +594,7 @@ const Reports = () => {
                                 label="Select Employee"
                                 onChange={(e) => setSelectedEmpId(e.target.value)}
                             >
+                                <MenuItem value="all"><em>All Employees (Bulk)</em></MenuItem>
                                 {employees.map(emp => (
                                     <MenuItem key={emp.id} value={emp.id}>{emp.name}</MenuItem>
                                 ))}
@@ -695,16 +712,15 @@ const Reports = () => {
 
     const renderSecondaryNav = () => {
         const reportTabs = [
+            { id: 'individual-intel', label: 'Individual Intel', icon: <Assignment /> },
             { id: 'executive-workforce', label: 'Executive Workforce', icon: <Assessment /> },
             { id: 'capacity-risk', label: 'Capacity Risk', icon: <Warning /> },
-            { id: 'leave-trend', label: 'Leave Trends', icon: <TrendingUp /> },
             { id: 'dept-utilization', label: 'Department Usage', icon: <Group /> },
             { id: 'team-avail', label: 'Team Availability', icon: <DashboardIcon /> },
             { id: 'leave-type', label: 'Leave Types', icon: <AnalyticsIcon /> },
             { id: 'policy-comp', label: 'Policy Compliance', icon: <AssignmentLate /> },
             { id: 'balance-ex', label: 'Balance Exceptions', icon: <Assignment /> },
             { id: 'sla-report', label: 'Approval SLA', icon: <Speed /> },
-            { id: 'individual-intel', label: 'Individual Intel', icon: <Assignment /> },
             { id: 'narrative', label: 'Narrative Summary', icon: <Description /> },
         ];
 
@@ -976,6 +992,7 @@ const Reports = () => {
                     {renderSecondaryNav()}
                 </Grid>
                 <Grid item xs={12} md={9}>
+                    <SectionWrapper id="individual-intel"><IndividualIntelligenceReport /></SectionWrapper>
                     <SectionWrapper id="executive-workforce"><ExecutiveWorkforceReport /></SectionWrapper>
                     <SectionWrapper id="capacity-risk"><CapacityRiskReport /></SectionWrapper>
                     <SectionWrapper id="leave-trend"><LeaveTrendReport /></SectionWrapper>
@@ -985,7 +1002,6 @@ const Reports = () => {
                     <SectionWrapper id="policy-comp"><PolicyComplianceReport /></SectionWrapper>
                     <SectionWrapper id="balance-ex"><BalanceExceptionReport /></SectionWrapper>
                     <SectionWrapper id="sla-report"><ApprovalSLAReport /></SectionWrapper>
-                    <SectionWrapper id="individual-intel"><IndividualIntelligenceReport /></SectionWrapper>
                     <SectionWrapper id="narrative"><ExecutiveNarrativeSummary /></SectionWrapper>
 
                     <Paper sx={{ p: 4, textAlign: 'center', borderRadius: '24px', bgcolor: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
