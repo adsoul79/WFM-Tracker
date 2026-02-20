@@ -789,10 +789,14 @@ class PDFReportGenerator {
 
             // --- 0. PRE-CALCULATION & BENCHMARKING ---
             const benchmarks = this.calculateBenchmarks();
-            const empLeaves = (this.data.leaveRecords || []).filter(l => String(l.employeeId) === String(employee.id) && String(l.status).toUpperCase() === 'APPROVED');
+            const empLeaves = (this.data.leaveRecords || []).filter(l =>
+                String(l.employeeId) === String(employee.id) &&
+                ['APPROVED', 'PLANNED'].includes(String(l.status).toUpperCase())
+            );
 
-            // Corrected: Calculate Used and Planned by iterating over all approved leaves
+            // Corrected: Calculate Used (strictly Approved) and Planned (Approved future + Planned)
             const usedCount = empLeaves.reduce((sum, l) => {
+                if (String(l.status).toUpperCase() !== 'APPROVED') return sum;
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 if (!type?.isDeductible || type?.isHourly) return sum;
                 return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, startOfYear, today);
@@ -801,7 +805,8 @@ class PDFReportGenerator {
             const plannedCount = empLeaves.reduce((sum, l) => {
                 const type = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 if (!type?.isDeductible || type?.isHourly) return sum;
-                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, today.add(1, 'day'), endOfYear);
+                const isApproved = String(l.status).toUpperCase() === 'APPROVED';
+                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, isApproved ? today.add(1, 'day') : startOfYear, endOfYear);
             }, 0);
 
             const balance = Math.max(0, employee.entitlement - usedCount);
@@ -1103,9 +1108,19 @@ class PDFReportGenerator {
 
             console.log(`Generating Comprehensive Dossier for ${employee.name}...`);
 
-            // 1. Generate Monthly Reports for past and current months only
-            const currentMonth = dayjs().month();
-            for (let month = 0; month <= currentMonth; month++) {
+            // 1. Generate Monthly Reports for past, current, and future months with activities
+            const today = dayjs();
+            const currentMonth = today.month();
+            const lastActivityMonth = (this.data.leaveRecords || [])
+                .filter(l => String(l.employeeId) === String(employeeId))
+                .reduce((max, l) => {
+                    const m = dayjs(l.startDate).month();
+                    const y = dayjs(l.startDate).year();
+                    if (y === today.year()) return Math.max(max, m);
+                    return max;
+                }, currentMonth);
+
+            for (let month = 0; month <= lastActivityMonth; month++) {
                 if (month > 0) this.newPage();
                 this.generateAgentReport(employeeId, { month, type: 'Monthly' }, true);
             }
