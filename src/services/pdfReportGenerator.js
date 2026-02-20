@@ -707,12 +707,11 @@ class PDFReportGenerator {
     }
 
     calculateBurnoutScore(leaves, selectedMonth, selectedYear, personalHours) {
-        const today = dayjs();
         const startOfMonth = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
         const endOfMonth = startOfMonth.endOf('month');
+        const today = dayjs();
 
         // 1. Leave Density (30%) - Adjusted thresholds
-        const workingDays = 22;
         const leaveDays = leaves.reduce((sum, l) => {
             const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
             const typeObj = (this.data.leaveTypes || []).find(t => String(t.code).toUpperCase() === normalized);
@@ -726,30 +725,56 @@ class PDFReportGenerator {
             if (overlapStart.isAfter(overlapEnd)) return sum;
             return sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, startOfMonth, endOfMonth);
         }, 0);
-        const densityScore = Math.min(100, (leaveDays / 12) * 100); // Increased to 12 days for 100% density block
+        const densityScore = Math.min(100, (leaveDays / 12) * 100);
 
-        // 2. Sick Frequency (25%) - More conservative
+        // 2. Sick Frequency (25%)
         const sickLeaves = leaves.filter(l => String(l.type).toUpperCase() === 'SICK' && String(l.status).toUpperCase() === 'APPROVED');
-        const sickScore = Math.min(100, (sickLeaves.length / 4) * 100); // 4+ sick leaves = 100%
+        const sickScore = Math.min(100, (sickLeaves.length / 4) * 100);
 
-        // 3. Cluster Proximity (20%) - Same
-        let clusterPoints = 0;
-        const sorted = [...leaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
+        // 3. Cluster Detection (20%) - NEW RULE: 3+ consecutive OR 2 events in 7d OR 5 days in 30d
+        let hasCluster = false;
+
+        // Rule: 3+ consecutive leave days
+        const hasConsecutive3 = leaves.some(l => {
+            if (String(l.status).toUpperCase() !== 'APPROVED') return false;
+            return this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type) >= 3;
+        });
+
+        // Rule: 2+ events in 7 days
+        const sorted = [...leaves]
+            .filter(l => String(l.status).toUpperCase() === 'APPROVED')
+            .sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
+        let hasEventProximity = false;
         for (let i = 0; i < sorted.length - 1; i++) {
             const gap = dayjs(sorted[i + 1].startDate).diff(dayjs(sorted[i].endDate), 'day');
-            if (gap <= 4) clusterPoints += 25; // Tightened proximity to 4 days
+            if (gap <= 7) {
+                hasEventProximity = true;
+                break;
+            }
         }
-        const clusterScore = Math.min(100, clusterPoints);
+
+        // Rule: 5+ leave days within 30 days
+        let hasHighDensity30 = false;
+        const startOfAnalysis = startOfMonth.subtract(15, 'day');
+        const endOfAnalysis = startOfMonth.add(15, 'day');
+        const count30 = leaves.reduce((sum, l) => {
+            if (String(l.status).toUpperCase() !== 'APPROVED') return sum;
+            return sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, startOfAnalysis, endOfAnalysis);
+        }, 0);
+        if (count30 >= 5) hasHighDensity30 = true;
+
+        hasCluster = hasConsecutive3 || hasEventProximity || hasHighDensity30;
+        const clusterScore = hasCluster ? 100 : 0;
 
         // 4. Personal Hours (10%)
-        const personalScore = Math.min(100, (personalHours / 12) * 100); // 12 hours = 10% weight max
+        const personalScore = Math.min(100, (personalHours / 12) * 100);
 
         // 5. Future Leave Load (15%)
         const futureLeaves = leaves.filter(l => dayjs(l.startDate).isAfter(today) && String(l.status).toUpperCase() === 'APPROVED');
         const futureDays = futureLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type), 0);
-        const futureScore = Math.min(100, (futureDays / 15) * 100); // 15+ future days = 100%
+        const futureScore = Math.min(100, (futureDays / 15) * 100);
 
-        const weightedTotal = Math.round(
+        const currentCalculatedScore = Math.round(
             (densityScore * 0.3) +
             (sickScore * 0.25) +
             (clusterScore * 0.20) +
@@ -757,21 +782,17 @@ class PDFReportGenerator {
             (futureScore * 0.15)
         );
 
-        let level = 'LOW';
-        if (weightedTotal >= 71) level = 'HIGH';
-        else if (weightedTotal >= 41) level = 'MODERATE';
-
         return {
-            score: weightedTotal,
-            level,
+            score: currentCalculatedScore,
+            hasCluster,
             breakdown: {
-                density: { raw: leaveDays, weighted: Math.round(densityScore * 0.3), label: 'Leave Density (30%)' },
-                sick: { raw: sickLeaves.length, weighted: Math.round(sickScore * 0.25), label: 'Sick Frequency (25%)' },
-                cluster: { raw: clusterPoints, weighted: Math.round(clusterScore * 0.20), label: 'Cluster Proximity (20%)' },
-                personal: { raw: personalHours, weighted: Math.round(personalScore * 0.10), label: 'Personal Hours (10%)' },
-                future: { raw: futureDays, weighted: Math.round(futureScore * 0.15), label: 'Future Leave Load (15%)' }
+                density: { raw: leaveDays, weighted: Math.round(densityScore * 0.3) },
+                sick: { raw: sickLeaves.length, weighted: Math.round(sickScore * 0.25) },
+                cluster: { raw: hasCluster ? 'YES' : 'NO', weighted: Math.round(clusterScore * 0.20) },
+                personal: { raw: personalHours, weighted: Math.round(personalScore * 0.10) },
+                future: { raw: futureDays, weighted: Math.round(futureScore * 0.15) }
             },
-            leaveDays // Keep for legacy if needed
+            leaveDays
         };
     }
 
@@ -826,15 +847,45 @@ class PDFReportGenerator {
                 .filter(l => String(l.type).toUpperCase().includes('PERSONAL'))
                 .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
 
-            const burnout = this.calculateBurnoutScore(empLeaves, selectedMonth, selectedYear, personalHours);
+            // Smoothing Logic: Adjusted_Risk = (Prev_Risk * 0.6) + (Current_Risk * 0.4)
+            let smoothedScore = 0;
+            let currentLevel = 'LOW';
+            let finalBurnoutObj = null;
+
+            for (let m = 0; m <= selectedMonth; m++) {
+                const mPersonalHours = empLeaves
+                    .filter(l => String(l.type).toUpperCase().includes('PERSONAL') && dayjs(l.startDate).month() === m)
+                    .reduce((sum, l) => sum + (Number(l.duration) || 0), 0);
+
+                const rawBurnout = this.calculateBurnoutScore(empLeaves, m, selectedYear, mPersonalHours);
+                if (m === 0) {
+                    smoothedScore = rawBurnout.score;
+                } else {
+                    smoothedScore = (smoothedScore * 0.6) + (rawBurnout.score * 0.4);
+                }
+                if (m === selectedMonth) {
+                    finalBurnoutObj = rawBurnout;
+                    finalBurnoutObj.score = Math.round(smoothedScore);
+                }
+            }
+
+            if (finalBurnoutObj.score >= 71) currentLevel = 'HIGH';
+            else if (finalBurnoutObj.score >= 41) currentLevel = 'MODERATE';
+            finalBurnoutObj.level = currentLevel;
+
+            const burnout = finalBurnoutObj;
 
             let recommendation = "";
             if (burnout.score >= 71) {
-                recommendation = "Workload Redistribution Recommended to mitigate critical burnout risk.";
+                recommendation = "Intervention required: Workload redistribution suggested to mitigate critical burnout risk.";
             } else if (burnout.score >= 41) {
-                recommendation = "Monitor leave density trend and consider proactive workload balancing.";
+                recommendation = "Moderate risk: Monitor leave density trend and consider proactive workload balancing.";
             } else {
-                recommendation = "Maintain current monitoring – no immediate intervention required.";
+                recommendation = "Low risk: Maintain current monitoring – no immediate intervention required.";
+            }
+
+            if (plannedCount > 0) {
+                recommendation += ` Future leave load is acknowledged (${plannedCount.toFixed(1)} days scheduled).`;
             }
             this.sharedRecommendation = recommendation;
 
@@ -917,13 +968,14 @@ class PDFReportGenerator {
             // --- UTILIZATION TREND & ANALYSIS ---
             this.addTitle('UTILIZATION TREND & ANALYSIS');
 
-            // Monthly Trend Graph (Utilized Only)
+            // Monthly Trend Graph (Utilized Only) - Normalized (No Personal Hours)
             const trendData = [];
             for (let m = 0; m <= 11; m++) { // Show all months for context
                 const targetDate = dayjs().year(selectedYear).month(m);
                 const mUsed = empLeaves
                     .filter(l => dayjs(l.startDate).month() === m && dayjs(l.startDate).year() === selectedYear)
                     .filter(l => dayjs(l.startDate).isSameOrBefore(today, 'day')) // Utilized only
+                    .filter(l => !String(l.type).toUpperCase().includes('PERSONAL')) // NORMALIZE: Exclude Personal Hours
                     .reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, targetDate.startOf('month'), targetDate.endOf('month')), 0);
                 trendData.push({ month: targetDate.format('MMM'), value: mUsed });
             }
@@ -1120,7 +1172,9 @@ class PDFReportGenerator {
                 this.doc.text(wrappedDiag, this.margin, this.currentY + 5);
                 this.currentY += (wrappedDiag.length * 5) + 10;
             } else {
-                const paceVal = (usedCount / (today.month() + 1)) * 12;
+                // Dynamic Forecast Logic: Capped at Entitlement, using report month number (1-indexed)
+                const reportMonthNum = selectedMonth + 1;
+                const paceVal = (usedCount / reportMonthNum) * 12;
                 const cappedPace = Math.min(employee.entitlement, paceVal);
                 const low = Math.round(cappedPace * 0.9);
                 const high = Math.round(Math.min(employee.entitlement, cappedPace * 1.1));
@@ -1132,7 +1186,7 @@ class PDFReportGenerator {
 
                 this.setFont(8, 'italic');
                 this.doc.setTextColor(...this.colors.textSecondary);
-                this.doc.text(`Formula: Math.min(Entitlement, (YTD Utilized / ${today.month() + 1}m) × 12)`, this.margin, this.currentY);
+                this.doc.text(`Formula: Math.min(Entitlement, (YTD Utilized / ${reportMonthNum}m) × 12)`, this.margin, this.currentY);
             }
 
             this.currentY += 20;
@@ -1150,16 +1204,17 @@ class PDFReportGenerator {
             this.doc.setTextColor(...this.colors.primary);
             this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
 
-            const pace = m => (usedCount / (m + 1)) * 12;
-            const projectedConsumption = Math.min(employee.entitlement, pace(currentMonthIndex));
+            // Dynamic Executive Advisory Summary (Month-Aware)
+            const reportMonthNum = selectedMonth + 1;
+            const pace = m => (usedCount / m) * 12;
+            const projectedConsumption = Math.min(employee.entitlement, pace(reportMonthNum));
             const lowerBound = Math.round(projectedConsumption * 0.9);
             const upperBound = Math.round(Math.min(employee.entitlement, projectedConsumption * 1.1));
 
             let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days utilized). `;
-            summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
-            summaryText += `Based on current pace, projected year-end utilization is capped at ${lowerBound}–${upperBound} days. `;
-            summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
-            summaryText += `Recommendation: ${this.sharedRecommendation}`;
+            summaryText += `Based on the current pace (${reportMonthNum} months), projected year-end utilization is capped at ${lowerBound}–${upperBound} days. `;
+            summaryText += `The Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
+            summaryText += `Strategic Directive: ${this.sharedRecommendation}`;
 
             this.setFont(10, 'normal');
             this.doc.setTextColor(...this.colors.text);
