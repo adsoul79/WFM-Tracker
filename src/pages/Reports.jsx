@@ -549,11 +549,11 @@ const Reports = () => {
                 leaveTypes,
                 publicHolidays
             };
-            const generator = new PDFReportGenerator(data);
 
             if (selectedEmpId === 'all') {
                 employees.forEach((emp, index) => {
                     setTimeout(() => {
+                        const generator = new PDFReportGenerator(data);
                         if (specificReportType === 'Comprehensive') {
                             generator.generateComprehensiveEmployeeReport(emp.id);
                         } else {
@@ -566,6 +566,7 @@ const Reports = () => {
                     }, index * 1000); // 1s stagger to prevent browser lockup
                 });
             } else {
+                const generator = new PDFReportGenerator(data);
                 if (specificReportType === 'Comprehensive') {
                     generator.generateComprehensiveEmployeeReport(selectedEmpId);
                 } else {

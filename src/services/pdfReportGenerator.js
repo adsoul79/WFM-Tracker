@@ -1062,8 +1062,8 @@ class PDFReportGenerator {
             const wrappedSummary = this.doc.splitTextToSize(summaryText, this.contentWidth - 10);
             this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
 
-            this.addFooter();
             if (!skipSave) {
+                this.addFooter();
                 const isYTD = settings.type === 'YTD';
                 const suffix = isYTD ? 'YTD' : dayjs().month(settings.month).format('MMMM').toUpperCase();
                 const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
@@ -1098,7 +1098,8 @@ class PDFReportGenerator {
             this.newPage();
             this.generateAgentReport(employeeId, { type: 'YTD' }, true);
 
-            // 3. Final Save
+            // 3. Finalize
+            this.addFooter(); // Add footers to all 13 pages once
             const fileName = `Leave_Annual_Dossier_${employee.name.toUpperCase()}_2026.pdf`;
             this.doc.save(fileName);
 
