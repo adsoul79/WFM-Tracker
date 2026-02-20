@@ -810,6 +810,15 @@ class PDFReportGenerator {
                 return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, isApproved ? today.add(1, 'day') : startOfYear, endOfYear);
             }, 0);
 
+            // Monthly Utilization (Annual Leave Only for the specific report month)
+            const reportMonthStart = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
+            const reportMonthEnd = dayjs().year(selectedYear).month(selectedMonth).endOf('month');
+            const monthlyUsedCount = empLeaves.reduce((sum, l) => {
+                if (String(l.status).toUpperCase() !== 'APPROVED') return sum;
+                if (String(l.type).toUpperCase() !== 'ANNUAL') return sum;
+                return sum + this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, reportMonthStart, reportMonthEnd);
+            }, 0);
+
             const balance = Math.max(0, employee.entitlement - usedCount);
             const utilizationPercent = (usedCount / employee.entitlement) * 100;
 
@@ -834,7 +843,7 @@ class PDFReportGenerator {
 
             // --- EXECUTIVE DASHBOARD (KPI STRIP) ---
             this.addTitle('EXECUTIVE DASHBOARD');
-            const cardW = (this.contentWidth - 12) / 4;
+            const cardW = (this.contentWidth - 16) / 5; // Adjusted for 5 cards with 4px gaps
 
             // Reverting to Premium Boxed Style with Larger Typography
             const drawBoxedKPI = (x, y, w, title, val, status, color) => {
@@ -857,9 +866,10 @@ class PDFReportGenerator {
             };
 
             drawBoxedKPI(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'ANNUAL BASE', this.colors.primary);
-            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Utilized', `${usedCount.toFixed(1)}d`, 'UTILIZED YTD', this.colors.danger);
-            drawBoxedKPI(this.margin + (cardW + 4) * 2, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'FUTURE FIXED', this.colors.accent);
-            drawBoxedKPI(this.margin + (cardW + 4) * 3, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'REMAINING', this.colors.success);
+            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Utilized', `${monthlyUsedCount.toFixed(1)}d`, 'THIS MONTH', this.colors.danger);
+            drawBoxedKPI(this.margin + (cardW + 4) * 2, this.currentY, cardW, 'Utilized', `${usedCount.toFixed(1)}d`, 'YTD', this.colors.danger);
+            drawBoxedKPI(this.margin + (cardW + 4) * 3, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'FUTURE FIXED', this.colors.accent);
+            drawBoxedKPI(this.margin + (cardW + 4) * 4, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'REMAINING', this.colors.success);
 
             this.currentY += 45;
 
@@ -922,6 +932,11 @@ class PDFReportGenerator {
                     if (isMonthly) {
                         const start = dayjs(l.startDate);
                         const end = dayjs(l.endDate);
+
+                        // Condition: Hide Planned for past months
+                        const isPastMonth = selectedYear < today.year() || (selectedYear === today.year() && selectedMonth < today.month());
+                        if (isPastMonth && String(l.status).toUpperCase() === 'PLANNED') return false;
+
                         // Case 1: Start is in current month
                         if (start.month() === selectedMonth && start.year() === selectedYear) return true;
                         // Case 2: End is in current month
