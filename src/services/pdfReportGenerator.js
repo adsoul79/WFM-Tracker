@@ -939,7 +939,15 @@ class PDFReportGenerator {
                 this.doc.text(this.doc.splitTextToSize(typeName, colWidths[0] - 2), auditX, this.currentY); auditX += colWidths[0];
                 this.doc.text(dayjs(l.startDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[1];
                 this.doc.text(dayjs(l.endDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[2];
-                this.doc.text(String(l.duration || 0), auditX, this.currentY); auditX += colWidths[3];
+
+                // BACKEND CORRECTION: Recalculate Duration (Dur) for Planned records if 0
+                // This does not affect utilized totals or balances, only the audit field.
+                let displayDur = l.duration || 0;
+                if (!isApproved && displayDur === 0 && l.startDate && l.endDate) {
+                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type);
+                }
+                this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
+
                 const usedD = isApproved ? this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type) : 0;
                 this.doc.text(String(usedD), auditX, this.currentY); auditX += colWidths[4];
                 this.doc.text(displayStatus, auditX, this.currentY);
