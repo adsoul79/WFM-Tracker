@@ -786,6 +786,7 @@ class PDFReportGenerator {
             const selectedYear = settings.year || today.year();
             const startOfYear = today.startOf('year');
             const endOfYear = today.endOf('year');
+            const monthsNames = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
             // --- 0. PRE-CALCULATION & BENCHMARKING ---
             const benchmarks = this.calculateBenchmarks();
@@ -1110,7 +1111,6 @@ class PDFReportGenerator {
             if (!skipSave) {
                 this.addFooter();
                 const isYTD = settings.type === 'YTD';
-                const monthsNames = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
                 const suffix = isYTD ? 'YTD' : monthsNames[settings.month] || 'REPORT';
                 const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
                 this.doc.save(fileName);
