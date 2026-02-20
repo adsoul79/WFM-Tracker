@@ -841,9 +841,50 @@ class PDFReportGenerator {
             // --- 1. EXECUTIVE HEADER ---
             this.drawAgentHeader(employee, settings);
 
-            // --- EXECUTIVE DASHBOARD (KPI STRIP) ---
+            // --- EXECUTIVE DASHBOARD (KPI STRIP) - DYNAMIC LAYOUT ---
             this.addTitle('EXECUTIVE DASHBOARD');
-            const cardW = (this.contentWidth - 16) / 5; // Adjusted for 5 cards with 4px gaps
+
+            const isYTD = settings.type === 'YTD';
+            const currentMonthIndex = today.month();
+            const currentYearNum = today.year();
+
+            // Intelligence-based visibility logic
+            const showMonthlyUtilized = !isYTD;
+
+            let showPlanned = false;
+            if (isYTD) {
+                showPlanned = true;
+            } else if (selectedYear === currentYearNum && selectedMonth === currentMonthIndex) {
+                showPlanned = true;
+            } else if (selectedYear > currentYearNum || (selectedYear === currentYearNum && selectedMonth > currentMonthIndex)) {
+                // Show upcoming months only if there's activity
+                const hasUpcomingActivity = empLeaves.some(l => {
+                    const m = dayjs(l.startDate).month();
+                    const y = dayjs(l.startDate).year();
+                    return m === selectedMonth && y === selectedYear;
+                });
+                if (hasUpcomingActivity) showPlanned = true;
+            }
+
+            // Build active KPI list
+            const activeCards = [];
+            activeCards.push({ title: 'Entitlement', val: `${employee.entitlement}d`, status: 'ANNUAL BASE', color: this.colors.primary });
+
+            if (showMonthlyUtilized) {
+                activeCards.push({ title: 'Utilized', val: `${monthlyUsedCount.toFixed(1)}d`, status: 'THIS MONTH', color: this.colors.danger });
+            }
+
+            activeCards.push({ title: 'Utilized', val: `${usedCount.toFixed(1)}d`, status: 'YTD', color: this.colors.danger });
+
+            if (showPlanned) {
+                activeCards.push({ title: 'Planned', val: `${plannedCount.toFixed(1)}d`, status: 'FUTURE FIXED', color: this.colors.accent });
+            }
+
+            activeCards.push({ title: 'Balance', val: `${balance.toFixed(1)}d`, status: 'REMAINING', color: this.colors.success });
+
+            // Dynamic grid calculation
+            const gap = 4;
+            const cardW = (this.contentWidth - (gap * (activeCards.length - 1))) / activeCards.length;
 
             // Reverting to Premium Boxed Style with Larger Typography
             const drawBoxedKPI = (x, y, w, title, val, status, color) => {
@@ -865,11 +906,11 @@ class PDFReportGenerator {
                 this.doc.text(status, x + w / 2, y + 27, { align: 'center' });
             };
 
-            drawBoxedKPI(this.margin, this.currentY, cardW, 'Entitlement', `${employee.entitlement}d`, 'ANNUAL BASE', this.colors.primary);
-            drawBoxedKPI(this.margin + cardW + 4, this.currentY, cardW, 'Utilized', `${monthlyUsedCount.toFixed(1)}d`, 'THIS MONTH', this.colors.danger);
-            drawBoxedKPI(this.margin + (cardW + 4) * 2, this.currentY, cardW, 'Utilized', `${usedCount.toFixed(1)}d`, 'YTD', this.colors.danger);
-            drawBoxedKPI(this.margin + (cardW + 4) * 3, this.currentY, cardW, 'Planned', `${plannedCount.toFixed(1)}d`, 'FUTURE FIXED', this.colors.accent);
-            drawBoxedKPI(this.margin + (cardW + 4) * 4, this.currentY, cardW, 'Balance', `${balance.toFixed(1)}d`, 'REMAINING', this.colors.success);
+            let currentX = this.margin;
+            activeCards.forEach(card => {
+                drawBoxedKPI(currentX, this.currentY, cardW, card.title, card.val, card.status, card.color);
+                currentX += (cardW + gap);
+            });
 
             this.currentY += 45;
 
@@ -1110,7 +1151,6 @@ class PDFReportGenerator {
             this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
 
             const pace = m => (usedCount / (m + 1)) * 12;
-            const currentMonthIndex = today.month();
             const projectedConsumption = Math.min(employee.entitlement, pace(currentMonthIndex));
             const lowerBound = Math.round(projectedConsumption * 0.9);
             const upperBound = Math.round(Math.min(employee.entitlement, projectedConsumption * 1.1));
