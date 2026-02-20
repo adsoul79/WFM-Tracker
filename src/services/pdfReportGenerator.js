@@ -1095,8 +1095,9 @@ class PDFReportGenerator {
 
             console.log(`Generating Comprehensive Dossier for ${employee.name}...`);
 
-            // 1. Generate 12 Monthly Reports
-            for (let month = 0; month < 12; month++) {
+            // 1. Generate Monthly Reports for past and current months only
+            const currentMonth = dayjs().month();
+            for (let month = 0; month <= currentMonth; month++) {
                 if (month > 0) this.newPage();
                 this.generateAgentReport(employeeId, { month, type: 'Monthly' }, true);
             }
