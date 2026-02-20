@@ -893,8 +893,11 @@ class PDFReportGenerator {
                 this.currentY += 5;
             }
 
-            // --- DETAILED YEARLY AUDIT ---
-            this.addTitle('DETAILED YEARLY AUDIT');
+            // --- DETAILED AUDIT ---
+            const isMonthly = settings.type === 'Monthly';
+            const auditTitle = isMonthly ? `DETAILED MONTHLY AUDIT (${monthsNames[selectedMonth]})` : 'DETAILED YEARLY AUDIT';
+            this.addTitle(auditTitle);
+
             const headers = ['Type', 'Start Date', 'End Date', 'Dur', 'Used', 'Status'];
             const colWidths = [45, 30, 30, 15, 15, 35];
 
@@ -911,7 +914,25 @@ class PDFReportGenerator {
 
             // Sort logic: Utilized -> Future Approved -> Planned -> Other
             const sortedLeaves = [...(this.data.leaveRecords || [])]
-                .filter(l => String(l.employeeId) === String(employee.id))
+                .filter(l => {
+                    const matchEmp = String(l.employeeId) === String(employee.id);
+                    if (!matchEmp) return false;
+
+                    if (isMonthly) {
+                        const start = dayjs(l.startDate);
+                        const end = dayjs(l.endDate);
+                        // Case 1: Start is in current month
+                        if (start.month() === selectedMonth && start.year() === selectedYear) return true;
+                        // Case 2: End is in current month
+                        if (end.month() === selectedMonth && end.year() === selectedYear) return true;
+                        // Case 3: Spans current month
+                        const monthStart = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
+                        const monthEnd = dayjs().year(selectedYear).month(selectedMonth).endOf('month');
+                        if (start.isBefore(monthStart) && end.isAfter(monthEnd)) return true;
+                        return false;
+                    }
+                    return true; // Show all for Yearly/YTD
+                })
                 .sort((a, b) => {
                     const statusA = String(a.status).toUpperCase();
                     const statusB = String(b.status).toUpperCase();
@@ -940,20 +961,25 @@ class PDFReportGenerator {
 
                 let typeName = (this.data.leaveTypes || []).find(t => t.code === l.type)?.name || l.type;
                 if (String(typeName).toUpperCase() === 'PERSONAL_HOURS') typeName = 'Personal Hours';
-
                 this.doc.text(this.doc.splitTextToSize(typeName, colWidths[0] - 2), auditX, this.currentY); auditX += colWidths[0];
                 this.doc.text(dayjs(l.startDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[1];
                 this.doc.text(dayjs(l.endDate).format('DD/MM/YY'), auditX, this.currentY); auditX += colWidths[2];
+
+                const monthStart = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).startOf('month') : null;
+                const monthEnd = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).endOf('month') : null;
 
                 // BACKEND CORRECTION: Recalculate Duration (Dur) for Planned records if 0
                 // This does not affect utilized totals or balances, only the audit field.
                 let displayDur = l.duration || 0;
                 if (!isApproved && displayDur === 0 && l.startDate && l.endDate) {
-                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type);
+                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
+                } else if (isMonthly) {
+                    // Even if not 0, if it's a monthly report, we should show days only for THIS month
+                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
                 }
                 this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
 
-                const usedD = isApproved ? this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type) : 0;
+                const usedD = isApproved ? this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd) : 0;
                 this.doc.text(String(usedD), auditX, this.currentY); auditX += colWidths[4];
                 this.doc.text(displayStatus, auditX, this.currentY);
                 this.currentY += 8;
