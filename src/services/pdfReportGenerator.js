@@ -1029,12 +1029,12 @@ class PDFReportGenerator {
                 const displayDur = (l.startDate && l.endDate) ? dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1 : 0;
                 this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
 
-                // BACKEND CORRECTION: Personal Hours to Days Conversion (Hours / 8)
+                // BACKEND CORRECTION: Personal Hours to Hours Display (e.g., 1.93h)
                 const typeObj = (this.data.leaveTypes || []).find(t => t.code === l.type);
                 let usedD = 0;
                 if (isApproved) {
                     if (typeObj?.isHourly || String(l.type).toUpperCase().includes('PERSONAL')) {
-                        usedD = (Number(l.duration) || 0) / 8;
+                        usedD = `${l.duration}h`;
                     } else {
                         usedD = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
                     }
