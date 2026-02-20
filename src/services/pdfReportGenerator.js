@@ -770,7 +770,7 @@ class PDFReportGenerator {
     }
 
     // AGENT SPECIFIC REPORT - ONE PAGE EXECUTIVE DASHBOARD (v7 - CEO GRADE)
-    generateAgentReport(employeeId, settings = {}) {
+    generateAgentReport(employeeId, settings = {}, skipSave = false) {
         try {
             const employee = (this.data.employees || []).find(e => String(e.id) === String(employeeId));
             if (!employee) return;
@@ -1063,15 +1063,48 @@ class PDFReportGenerator {
             this.doc.text(wrappedSummary.slice(0, 5), this.margin + 5, this.currentY + 16);
 
             this.addFooter();
-            const isYTD = settings.type === 'YTD';
-            const suffix = isYTD ? 'YTD' : dayjs().month(settings.month).format('MMMM').toUpperCase();
-            const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
-            this.doc.save(fileName);
+            if (!skipSave) {
+                const isYTD = settings.type === 'YTD';
+                const suffix = isYTD ? 'YTD' : dayjs().month(settings.month).format('MMMM').toUpperCase();
+                const fileName = `Leave_Executive_Summary_${employee.name.toUpperCase()}_${suffix}.pdf`;
+                this.doc.save(fileName);
+            }
 
         } catch (error) {
             console.error('Error generating agent report:', error);
             this.setFont(10, 'normal');
             this.doc.text(`Error generating report: ${error.message}`, this.margin, this.currentY + 20);
+        }
+    }
+
+    /**
+     * GENERATE COMPREHENSIVE ANNUAL INTELLIGENCE DOSSIER
+     * Merges 12 Monthly Reports + 1 YTD Executive Summary into a single PDF
+     */
+    generateComprehensiveEmployeeReport(employeeId) {
+        try {
+            const employee = (this.data.employees || []).find(e => String(e.id) === String(employeeId));
+            if (!employee) throw new Error("Employee not found");
+
+            console.log(`Generating Comprehensive Dossier for ${employee.name}...`);
+
+            // 1. Generate 12 Monthly Reports
+            for (let month = 0; month < 12; month++) {
+                if (month > 0) this.newPage();
+                this.generateAgentReport(employeeId, { month, type: 'Monthly' }, true);
+            }
+
+            // 2. Add YTD Summary as the Final Section
+            this.newPage();
+            this.generateAgentReport(employeeId, { type: 'YTD' }, true);
+
+            // 3. Final Save
+            const fileName = `Leave_Annual_Dossier_${employee.name.toUpperCase()}_2026.pdf`;
+            this.doc.save(fileName);
+
+        } catch (error) {
+            console.error('Comprehensive Report Engine Failure:', error);
+            throw error;
         }
     }
 

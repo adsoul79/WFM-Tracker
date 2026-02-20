@@ -27,6 +27,12 @@ const Reports = () => {
         end: dayjs().endOf('month').format('YYYY-MM-DD')
     });
 
+    // Selective Reporting State
+    const [selectedEmpId, setSelectedEmpId] = useState('');
+    const [reportMonth, setReportMonth] = useState(dayjs().month());
+    const [reportYear, setReportYear] = useState(dayjs().year());
+    const [specificReportType, setSpecificReportType] = useState('Monthly');
+
     const handlePeriodChange = (e) => {
         const val = e.target.value;
         let start = '', end = '';
@@ -529,7 +535,103 @@ const Reports = () => {
         );
     };
 
-    // 10. Executive Narrative Summary (AI Pattern)
+    // 10. Individual Intelligence Report (Selective)
+    const IndividualIntelligenceReport = () => {
+        const handleDownload = () => {
+            if (!selectedEmpId) {
+                alert('Please select an employee first.');
+                return;
+            }
+
+            const data = {
+                employees,
+                leaveRecords: allLeaveRecords,
+                leaveTypes,
+                publicHolidays
+            };
+            const generator = new PDFReportGenerator(data);
+
+            if (specificReportType === 'Comprehensive') {
+                generator.generateComprehensiveEmployeeReport(selectedEmpId);
+            } else {
+                generator.generateAgentReport(selectedEmpId, {
+                    month: reportMonth,
+                    year: reportYear,
+                    type: specificReportType
+                });
+            }
+        };
+
+        return (
+            <Box>
+                <Typography variant="h5" sx={{ fontWeight: 800, mb: 1 }}>Individual Intelligence Retrieval</Typography>
+                <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
+                    Execute deep-dive intelligence extraction for a specific employee.
+                </Typography>
+
+                <Grid container spacing={3} alignItems="flex-end">
+                    <Grid item xs={12} md={4}>
+                        <FormControl fullWidth>
+                            <InputLabel>Select Employee</InputLabel>
+                            <Select
+                                value={selectedEmpId}
+                                label="Select Employee"
+                                onChange={(e) => setSelectedEmpId(e.target.value)}
+                            >
+                                {employees.map(emp => (
+                                    <MenuItem key={emp.id} value={emp.id}>{emp.name}</MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
+                    </Grid>
+                    <Grid item xs={12} md={4}>
+                        <FormControl fullWidth>
+                            <InputLabel>Report Type</InputLabel>
+                            <Select
+                                value={specificReportType}
+                                label="Report Type"
+                                onChange={(e) => setSpecificReportType(e.target.value)}
+                            >
+                                <MenuItem value="Monthly">Specific Monthly Briefing</MenuItem>
+                                <MenuItem value="YTD">Year-To-Date (YTD) Summary</MenuItem>
+                                <MenuItem value="Comprehensive">Comprehensive Annual Dossier (12M + YTD)</MenuItem>
+                            </Select>
+                        </FormControl>
+                    </Grid>
+                    {specificReportType === 'Monthly' && (
+                        <Grid item xs={12} md={4}>
+                            <FormControl fullWidth>
+                                <InputLabel>Target Month</InputLabel>
+                                <Select
+                                    value={reportMonth}
+                                    label="Target Month"
+                                    onChange={(e) => setReportMonth(e.target.value)}
+                                >
+                                    {dayjs.months().map((m, i) => (
+                                        <MenuItem key={i} value={i}>{m}</MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                    )}
+                    <Grid item xs={12} md={specificReportType === 'Monthly' ? 12 : 4}>
+                        <Button
+                            fullWidth
+                            variant="contained"
+                            color="primary"
+                            startIcon={<PictureAsPdf />}
+                            onClick={handleDownload}
+                            sx={{ height: '56px', borderRadius: '12px', fontWeight: 700 }}
+                        >
+                            Generate Intelligence Report
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Box>
+        );
+    };
+
+    // 11. Executive Narrative Summary (AI Pattern)
     const ExecutiveNarrativeSummary = () => {
         const narrative = useMemo(() => {
             const level = monteCarlo.riskLevel;
@@ -602,6 +704,7 @@ const Reports = () => {
             { id: 'policy-comp', label: 'Policy Compliance', icon: <AssignmentLate /> },
             { id: 'balance-ex', label: 'Balance Exceptions', icon: <Assignment /> },
             { id: 'sla-report', label: 'Approval SLA', icon: <Speed /> },
+            { id: 'individual-intel', label: 'Individual Intel', icon: <Assignment /> },
             { id: 'narrative', label: 'Narrative Summary', icon: <Description /> },
         ];
 
@@ -882,6 +985,7 @@ const Reports = () => {
                     <SectionWrapper id="policy-comp"><PolicyComplianceReport /></SectionWrapper>
                     <SectionWrapper id="balance-ex"><BalanceExceptionReport /></SectionWrapper>
                     <SectionWrapper id="sla-report"><ApprovalSLAReport /></SectionWrapper>
+                    <SectionWrapper id="individual-intel"><IndividualIntelligenceReport /></SectionWrapper>
                     <SectionWrapper id="narrative"><ExecutiveNarrativeSummary /></SectionWrapper>
 
                     <Paper sx={{ p: 4, textAlign: 'center', borderRadius: '24px', bgcolor: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
