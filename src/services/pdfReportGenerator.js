@@ -711,7 +711,7 @@ class PDFReportGenerator {
         const startOfMonth = dayjs().year(selectedYear).month(selectedMonth).startOf('month');
         const endOfMonth = startOfMonth.endOf('month');
 
-        // 1. Leave Density (30%)
+        // 1. Leave Density (30%) - Adjusted thresholds
         const workingDays = 22;
         const leaveDays = leaves.reduce((sum, l) => {
             const normalized = String(l.type || '').toUpperCase().replace(/\s/g, '_');
@@ -726,28 +726,28 @@ class PDFReportGenerator {
             if (overlapStart.isAfter(overlapEnd)) return sum;
             return sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type, startOfMonth, endOfMonth);
         }, 0);
-        const densityScore = Math.min(100, (leaveDays / 8) * 100); // 8 days = 100% of weight
+        const densityScore = Math.min(100, (leaveDays / 12) * 100); // Increased to 12 days for 100% density block
 
-        // 2. Sick Frequency (25%)
+        // 2. Sick Frequency (25%) - More conservative
         const sickLeaves = leaves.filter(l => String(l.type).toUpperCase() === 'SICK' && String(l.status).toUpperCase() === 'APPROVED');
-        const sickScore = Math.min(100, (sickLeaves.length / 3) * 100); // 3+ sick leaves = 100%
+        const sickScore = Math.min(100, (sickLeaves.length / 4) * 100); // 4+ sick leaves = 100%
 
-        // 3. Cluster Proximity (20%)
+        // 3. Cluster Proximity (20%) - Same
         let clusterPoints = 0;
         const sorted = [...leaves].sort((a, b) => dayjs(a.startDate).diff(dayjs(b.startDate)));
         for (let i = 0; i < sorted.length - 1; i++) {
             const gap = dayjs(sorted[i + 1].startDate).diff(dayjs(sorted[i].endDate), 'day');
-            if (gap <= 7) clusterPoints += 25; // Close proximity
+            if (gap <= 4) clusterPoints += 25; // Tightened proximity to 4 days
         }
         const clusterScore = Math.min(100, clusterPoints);
 
         // 4. Personal Hours (10%)
-        const personalScore = Math.min(100, (personalHours / 6) * 100);
+        const personalScore = Math.min(100, (personalHours / 12) * 100); // 12 hours = 10% weight max
 
         // 5. Future Leave Load (15%)
         const futureLeaves = leaves.filter(l => dayjs(l.startDate).isAfter(today) && String(l.status).toUpperCase() === 'APPROVED');
         const futureDays = futureLeaves.reduce((sum, l) => sum + this.calculateUsedDays(l.startDate, l.endDate, 'Full-Time', l.type), 0);
-        const futureScore = Math.min(100, (futureDays / 10) * 100); // 10+ future days = 100%
+        const futureScore = Math.min(100, (futureDays / 15) * 100); // 15+ future days = 100%
 
         const weightedTotal = Math.round(
             (densityScore * 0.3) +
@@ -984,18 +984,20 @@ class PDFReportGenerator {
                 const monthStart = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).startOf('month') : null;
                 const monthEnd = isMonthly ? dayjs().year(selectedYear).month(selectedMonth).endOf('month') : null;
 
-                // BACKEND CORRECTION: Recalculate Duration (Dur) for Planned records if 0
-                // This does not affect utilized totals or balances, only the audit field.
-                let displayDur = l.duration || 0;
-                if (!isApproved && displayDur === 0 && l.startDate && l.endDate) {
-                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
-                } else if (isMonthly) {
-                    // Even if not 0, if it's a monthly report, we should show days only for THIS month
-                    displayDur = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
-                }
+                // BACKEND CORRECTION: Standardize Duration (Dur) to calendar length (End - Start + 1)
+                const displayDur = (l.startDate && l.endDate) ? dayjs(l.endDate).diff(dayjs(l.startDate), 'day') + 1 : 0;
                 this.doc.text(String(displayDur), auditX, this.currentY); auditX += colWidths[3];
 
-                const usedD = isApproved ? this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd) : 0;
+                // BACKEND CORRECTION: Personal Hours to Days Conversion (Hours / 8)
+                const typeObj = (this.data.leaveTypes || []).find(t => t.code === l.type);
+                let usedD = 0;
+                if (isApproved) {
+                    if (typeObj?.isHourly || String(l.type).toUpperCase().includes('PERSONAL')) {
+                        usedD = (Number(l.duration) || 0) / 8;
+                    } else {
+                        usedD = this.calculateUsedDays(l.startDate, l.endDate, employee.type, l.type, monthStart, monthEnd);
+                    }
+                }
                 this.doc.text(String(usedD), auditX, this.currentY); auditX += colWidths[4];
                 this.doc.text(displayStatus, auditX, this.currentY);
                 this.currentY += 8;
@@ -1078,8 +1080,9 @@ class PDFReportGenerator {
                 this.currentY += (wrappedDiag.length * 5) + 10;
             } else {
                 const paceVal = (usedCount / (today.month() + 1)) * 12;
-                const low = Math.round(paceVal * 0.9);
-                const high = Math.round(paceVal * 1.1);
+                const cappedPace = Math.min(employee.entitlement, paceVal);
+                const low = Math.round(cappedPace * 0.9);
+                const high = Math.round(Math.min(employee.entitlement, cappedPace * 1.1));
 
                 this.setFont(14, 'bold');
                 this.doc.setTextColor(...this.colors.accent);
@@ -1088,7 +1091,7 @@ class PDFReportGenerator {
 
                 this.setFont(8, 'italic');
                 this.doc.setTextColor(...this.colors.textSecondary);
-                this.doc.text(`Formula: (YTD Utilized / Current Month) × 12 [Range: ±10%]`, this.margin, this.currentY);
+                this.doc.text(`Formula: Math.min(Entitlement, (YTD Utilized / ${today.month() + 1}m) × 12)`, this.margin, this.currentY);
             }
 
             this.currentY += 20;
@@ -1107,14 +1110,14 @@ class PDFReportGenerator {
             this.doc.text('EXECUTIVE INTELLIGENCE ADVISORY', this.margin + 5, this.currentY + 8);
 
             const pace = m => (usedCount / (m + 1)) * 12;
-            const currentMonth = today.month();
-            const projectedConsumption = pace(currentMonth);
+            const currentMonthIndex = today.month();
+            const projectedConsumption = Math.min(employee.entitlement, pace(currentMonthIndex));
             const lowerBound = Math.round(projectedConsumption * 0.9);
-            const upperBound = Math.round(projectedConsumption * 1.1);
+            const upperBound = Math.round(Math.min(employee.entitlement, projectedConsumption * 1.1));
 
             let summaryText = `${employee.name} has utilized ${utilizationPercent.toFixed(1)}% of annual entitlement (${usedCount.toFixed(1)} days utilized). `;
             summaryText += `An additional ${plannedCount.toFixed(1)} days are formally scheduled. `;
-            summaryText += `Based on current pace, projected year-end utilization is ${lowerBound}–${upperBound} days. `;
+            summaryText += `Based on current pace, projected year-end utilization is capped at ${lowerBound}–${upperBound} days. `;
             summaryText += `Burnout Risk Index stands at ${burnout.score}/100 (Level: ${burnout.level}). `;
             summaryText += `Recommendation: ${this.sharedRecommendation}`;
 
