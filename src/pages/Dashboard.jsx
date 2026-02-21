@@ -426,7 +426,6 @@ const Dashboard = () => {
                                         onHistory={(e) => { setSelectedEmp(e); setOpenHistory(true); }}
                                         onEdit={(e) => { setEditEmp({ id: e.id, name: e.name, entitlement: e.entitlement, type: e.type, team: e.team, workPattern: e.workPattern, status: e.status || 'Active', joinDate: e.joinDate }); setOpenEditEmp(true); }}
                                         onDelete={(e) => { if (window.confirm(`Delete ${e.name}? This will also remove all their leave records.`)) removeEmployee(e.id); }}
-                                        onDownloadReport={handleDownloadAgentReport}
                                     />
                                 </Grid>
                             ))}
@@ -596,7 +595,6 @@ const Dashboard = () => {
                 isAdminMode={isAdminMode}
                 onEditLeave={(leave) => { setEditLeave({ id: leave.id, type: leave.type, startDate: leave.startDate, endDate: leave.endDate, employeeId: leave.employeeId }); setOpenEditLeave(true); }}
                 onDeleteLeave={(leave) => { if (window.confirm(`Delete this leave record?`)) removeLeave(leave.id); }}
-                onDownloadReport={handleDownloadAgentReport}
             />
 
             <Dialog open={openEditLeave} onClose={() => setOpenEditLeave(false)}>

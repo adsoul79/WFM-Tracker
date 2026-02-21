@@ -13,6 +13,7 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import * as XLSX from 'xlsx';
 import PDFReportGenerator from '../services/pdfReportGenerator';
+import { jsPDF } from 'jspdf';
 import { useAIEngine } from '../hooks/useAIEngine';
 
 dayjs.extend(isBetween);
@@ -706,6 +707,228 @@ const Reports = () => {
         );
     };
 
+    // Leave Period Report – month range filter state lives here so it persists across re-renders
+    const [lprFromMonth, setLprFromMonth] = useState(dayjs().month());
+    const [lprFromYear, setLprFromYear] = useState(dayjs().year());
+    const [lprToMonth, setLprToMonth] = useState(dayjs().month());
+    const [lprToYear, setLprToYear] = useState(dayjs().year());
+
+    const LeavePeriodReport = () => {
+        const today = dayjs();
+
+        const rangeStart = dayjs().year(lprFromYear).month(lprFromMonth).startOf('month');
+        const rangeEnd = dayjs().year(lprToYear).month(lprToMonth).endOf('month');
+
+        // Reuse overlap logic identical to the main leaveRecords filter
+        const periodRows = useMemo(() => {
+            return (allLeaveRecords || []).filter(l => {
+                const ls = dayjs(l.startDate);
+                const le = dayjs(l.endDate);
+                return (ls.isSame(rangeEnd, 'day') || ls.isBefore(rangeEnd)) &&
+                    (le.isSame(rangeStart, 'day') || le.isAfter(rangeStart));
+            }).map(l => {
+                const emp = (employees || []).find(e => String(e.id) === String(l.employeeId));
+                const lType = (Array.isArray(leaveTypes) ? leaveTypes : []).find(t => t.code === l.type);
+                const isHourly = lType?.isHourly || String(l.type).toUpperCase().replace(/\s/g, '_') === 'PERSONAL_HOURS' || String(l.type).toUpperCase() === 'PERSONAL';
+                const multiplier = lType ? getDeductionValue(lType) : 1;
+                const rawDays = isHourly ? null : calculateUsedDays(l.startDate, l.endDate, emp?.type || 'Full-Time', l.type);
+                const duration = isHourly ? `${l.duration || 0}h` : `${Number((rawDays * multiplier).toFixed(2))}d`;
+                const isPast = dayjs(l.startDate).isBefore(today, 'day') || dayjs(l.startDate).isSame(today, 'day');
+                const status = String(l.status).toUpperCase() === 'APPROVED' && isPast ? 'Utilized' : 'Planned';
+                const typeName = lType?.name || String(l.type).replace(/_/g, ' ');
+                return { emp: emp?.name || 'Unknown', typeName, startDate: l.startDate, endDate: l.endDate, duration, status, raw: l };
+            }).sort((a, b) => dayjs(a.startDate).valueOf() - dayjs(b.startDate).valueOf());
+        }, [lprFromMonth, lprFromYear, lprToMonth, lprToYear]);
+
+        const months = Array.from({ length: 12 }, (_, i) => dayjs().month(i).format('MMMM'));
+        const years = [dayjs().year() - 1, dayjs().year(), dayjs().year() + 1];
+
+        const handleExportPDF = () => {
+            try {
+                const doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
+
+                const margin = 15;
+                const pageW = doc.internal.pageSize.getWidth();
+                const pageH = doc.internal.pageSize.getHeight();
+                const navy = [0, 32, 96];
+                const white = [255, 255, 255];
+                const gray = [240, 240, 240];
+                const textDark = [50, 50, 50];
+
+                // Header
+                doc.setFillColor(...navy);
+                doc.rect(0, 0, pageW, 18, 'F');
+                doc.setTextColor(...white);
+                doc.setFontSize(14); doc.setFont(undefined, 'bold');
+                doc.text('LEAVE PERIOD REPORT', margin, 12);
+                const periodLabel = `${months[lprFromMonth]} ${lprFromYear} — ${months[lprToMonth]} ${lprToYear}`;
+                doc.setFontSize(9); doc.setFont(undefined, 'normal');
+                doc.text(periodLabel, pageW - margin, 12, { align: 'right' });
+
+                let y = 26;
+                const cols = [55, 45, 28, 28, 22, 28];  // Employee, Type, Start, End, Dur, Status
+                const hdrs = ['Employee Name', 'Leave Type', 'Start Date', 'End Date', 'Duration', 'Status'];
+                const totalW = cols.reduce((a, b) => a + b, 0);
+
+                const drawHeader = () => {
+                    doc.setFillColor(...navy);
+                    doc.rect(margin, y, totalW, 8, 'F');
+                    doc.setTextColor(...white);
+                    doc.setFontSize(8); doc.setFont(undefined, 'bold');
+                    let x = margin + 2;
+                    hdrs.forEach((h, i) => { doc.text(h, x, y + 5.5); x += cols[i]; });
+                    y += 10;
+                };
+
+                drawHeader();
+                doc.setFont(undefined, 'normal');
+                doc.setFontSize(8);
+
+                periodRows.forEach((row, idx) => {
+                    if (y > pageH - 20) { doc.addPage(); y = margin; drawHeader(); }
+                    if (idx % 2 === 0) { doc.setFillColor(...gray); doc.rect(margin, y - 1, totalW, 8, 'F'); }
+                    doc.setTextColor(...textDark);
+                    let x = margin + 2;
+                    const vals = [
+                        row.emp,
+                        row.typeName,
+                        dayjs(row.startDate).format('DD/MM/YY'),
+                        dayjs(row.endDate).format('DD/MM/YY'),
+                        row.duration,
+                        row.status
+                    ];
+                    vals.forEach((v, i) => {
+                        const cell = doc.splitTextToSize(String(v), cols[i] - 3);
+                        doc.text(cell, x, y + 5); x += cols[i];
+                    });
+                    y += 8;
+                });
+
+                // Footer
+                doc.setTextColor(150, 150, 150);
+                doc.setFontSize(7);
+                doc.text(`Generated ${dayjs().format('DD MMM YYYY HH:mm')} • TAWASOL Intelligence Engine`, margin, pageH - 6);
+                doc.text(`${periodRows.length} records`, pageW - margin, pageH - 6, { align: 'right' });
+
+                doc.save(`Leave_Period_Report_${months[lprFromMonth]}_${lprFromYear}_to_${months[lprToMonth]}_${lprToYear}.pdf`);
+            } catch (err) {
+                console.error('PDF export failed:', err);
+                alert('PDF export failed: ' + err.message);
+            }
+        };
+
+        return (
+            <Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2, mb: 3 }}>
+                    <Box>
+                        <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>Leave Period Report</Typography>
+                        <Typography variant="body2" color="textSecondary">
+                            View all employee leave that overlaps within a selected month range.
+                        </Typography>
+                    </Box>
+                    <Button
+                        variant="contained"
+                        size="small"
+                        startIcon={<PictureAsPdf />}
+                        onClick={handleExportPDF}
+                        sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 700 }}
+                    >
+                        Export PDF
+                    </Button>
+                </Box>
+
+                {/* Month Range Selector */}
+                <Paper sx={{ p: 2.5, mb: 3, borderRadius: '14px', bgcolor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                    <Typography variant="overline" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1.5, display: 'block' }}>Filter by Month Range</Typography>
+                    <Grid container spacing={2} alignItems="center">
+                        <Grid item xs={12} sm={3}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>From Month</InputLabel>
+                                <Select value={lprFromMonth} label="From Month" onChange={e => setLprFromMonth(e.target.value)}>
+                                    {months.map((m, i) => <MenuItem key={i} value={i}>{m}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={12} sm={2}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>Year</InputLabel>
+                                <Select value={lprFromYear} label="Year" onChange={e => setLprFromYear(e.target.value)}>
+                                    {years.map(y => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={12} sm={1} sx={{ textAlign: 'center' }}>
+                            <Typography variant="body2" color="textSecondary" sx={{ fontWeight: 700 }}>TO</Typography>
+                        </Grid>
+                        <Grid item xs={12} sm={3}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>To Month</InputLabel>
+                                <Select value={lprToMonth} label="To Month" onChange={e => setLprToMonth(e.target.value)}>
+                                    {months.map((m, i) => <MenuItem key={i} value={i}>{m}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={12} sm={2}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>Year</InputLabel>
+                                <Select value={lprToYear} label="Year" onChange={e => setLprToYear(e.target.value)}>
+                                    {years.map(y => <MenuItem key={y} value={y}>{y}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid item xs={12} sm={1}>
+                            <Chip label={`${periodRows.length} records`} size="small" sx={{ fontWeight: 700, bgcolor: '#EEF2FF', color: '#4F46E5' }} />
+                        </Grid>
+                    </Grid>
+                </Paper>
+
+                {/* Results Table */}
+                {periodRows.length === 0 ? (
+                    <Paper sx={{ p: 5, textAlign: 'center', borderRadius: '14px' }}>
+                        <Typography color="textSecondary">No leave records found for the selected period.</Typography>
+                    </Paper>
+                ) : (
+                    <Paper sx={{ borderRadius: '14px', overflow: 'hidden' }}>
+                        <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+                            <Box component="thead">
+                                <Box component="tr" sx={{ bgcolor: '#002060' }}>
+                                    {['Employee Name', 'Leave Type', 'Start Date', 'End Date', 'Duration', 'Status'].map(h => (
+                                        <Box key={h} component="th" sx={{ p: '10px 14px', color: '#fff', fontWeight: 700, fontSize: '0.78rem', textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</Box>
+                                    ))}
+                                </Box>
+                            </Box>
+                            <Box component="tbody">
+                                {periodRows.map((row, idx) => (
+                                    <Box component="tr" key={idx} sx={{ bgcolor: idx % 2 === 0 ? '#fff' : '#F8FAFC', '&:hover': { bgcolor: '#EEF2FF' } }}>
+                                        <Box component="td" sx={{ p: '9px 14px', fontSize: '0.82rem', fontWeight: 600 }}>{row.emp}</Box>
+                                        <Box component="td" sx={{ p: '9px 14px', fontSize: '0.82rem' }}>{row.typeName}</Box>
+                                        <Box component="td" sx={{ p: '9px 14px', fontSize: '0.82rem' }}>{dayjs(row.startDate).format('DD/MM/YYYY')}</Box>
+                                        <Box component="td" sx={{ p: '9px 14px', fontSize: '0.82rem' }}>{dayjs(row.endDate).format('DD/MM/YYYY')}</Box>
+                                        <Box component="td" sx={{ p: '9px 14px', fontSize: '0.82rem', fontWeight: 600 }}>{row.duration}</Box>
+                                        <Box component="td" sx={{ p: '9px 14px' }}>
+                                            <Chip
+                                                label={row.status}
+                                                size="small"
+                                                sx={{
+                                                    fontWeight: 700,
+                                                    fontSize: '0.68rem',
+                                                    bgcolor: row.status === 'Utilized' ? '#DEF7EC' : '#E1EFFE',
+                                                    color: row.status === 'Utilized' ? '#03543F' : '#1E429F',
+                                                    height: 22,
+                                                    '& .MuiChip-label': { px: 1.2 }
+                                                }}
+                                            />
+                                        </Box>
+                                    </Box>
+                                ))}
+                            </Box>
+                        </Box>
+                    </Paper>
+                )}
+            </Box>
+        );
+    };
+
     const renderSecondaryNav = () => {
         const reportTabs = [
             { id: 'individual-intel', label: 'Individual Intel', icon: <Assignment /> },
@@ -718,6 +941,7 @@ const Reports = () => {
             { id: 'balance-ex', label: 'Balance Exceptions', icon: <Assignment /> },
             { id: 'sla-report', label: 'Approval SLA', icon: <Speed /> },
             { id: 'narrative', label: 'Narrative Summary', icon: <Description /> },
+            { id: 'leave-period', label: 'Leave Period Report', icon: <TrendingUp /> },
         ];
 
         const scrollToSection = (id) => {
@@ -999,6 +1223,7 @@ const Reports = () => {
                     <SectionWrapper id="balance-ex"><BalanceExceptionReport /></SectionWrapper>
                     <SectionWrapper id="sla-report"><ApprovalSLAReport /></SectionWrapper>
                     <SectionWrapper id="narrative"><ExecutiveNarrativeSummary /></SectionWrapper>
+                    <SectionWrapper id="leave-period"><LeavePeriodReport /></SectionWrapper>
 
                     <Paper sx={{ p: 4, textAlign: 'center', borderRadius: '24px', bgcolor: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
                         <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1 }}>End of Intelligence Feed</Typography>

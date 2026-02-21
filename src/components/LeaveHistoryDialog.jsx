@@ -1,10 +1,9 @@
 import React from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Chip } from '@mui/material';
-import { Download } from '@mui/icons-material';
 import dayjs from 'dayjs';
 import { useAppContext } from '../context/AppContext';
 
-const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode, onEditLeave, onDeleteLeave, onDownloadReport }) => {
+const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode, onEditLeave, onDeleteLeave }) => {
     const { calculateUsedDays, leaveTypes, getDeductionValue } = useAppContext();
 
     if (!employee) return null;
@@ -95,14 +94,6 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
                 )}
             </DialogContent>
             <DialogActions>
-                <Button
-                    onClick={() => onDownloadReport(employee)}
-                    color="primary"
-                    startIcon={<Download />}
-                    sx={{ fontWeight: 700 }}
-                >
-                    Report
-                </Button>
                 <Button onClick={onClose}>Close</Button>
             </DialogActions>
         </Dialog>
