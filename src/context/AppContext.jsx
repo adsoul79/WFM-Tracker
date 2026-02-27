@@ -360,6 +360,17 @@ export const AppProvider = ({ children }) => {
             }
         }
 
+        // 10. Auto-approve planned leaves when start date arrives
+        localLeaveRecords = localLeaveRecords.map(l => {
+            if (String(l.status).toUpperCase() === 'PLANNED') {
+                if (dayjs(l.startDate).isSameOrBefore(dayjs(), 'day')) {
+                    dataChanged = true;
+                    return { ...l, status: 'Approved', approvedAt: l.approvedAt || dayjs().format('YYYY-MM-DDTHH:mm:ss') };
+                }
+            }
+            return l;
+        });
+
         if (dataChanged) {
             setEmployees(localEmployees);
             setLeaveRecords(localLeaveRecords);
