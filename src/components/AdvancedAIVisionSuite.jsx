@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Box, Typography, Paper, Grid, Tooltip, IconButton, Button, Chip, Fade, Tabs, Tab } from '@mui/material';
+import { Box, Typography, Paper, Grid, Tooltip, IconButton, Button, Chip, Fade, Tabs, Tab, Divider } from '@mui/material';
 import { AutoGraph, InfoOutlined, TrendingUp, WarningAmber, LightbulbOutlined, Security, Hub, PrecisionManufacturing } from '@mui/icons-material';
 import { LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
