@@ -166,7 +166,6 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
     const [filters, setFilters] = useState({ type: 'ALL', status: 'ALL', year: 'ALL' });
 
     if (!employee) return null;
-
     const currentYear = new Date().getFullYear().toString();
     const availableYears = useMemo(() => {
         const years = new Set([currentYear]);
@@ -213,7 +212,9 @@ const LeaveHistoryDialog = ({ open, onClose, employee, leaveRecords, isAdminMode
             }
         });
         return stats;
-    }, [employeeLeaves, leaveTypes, calculateUsedDays, employee.type, getDeductionValue]);
+    }, [employeeLeaves, leaveTypes, calculateUsedDays, employee?.type, getDeductionValue]);
+
+    if (!employee) return null;
 
     // Calculations
     const totalUsed = employee.used || 0;
