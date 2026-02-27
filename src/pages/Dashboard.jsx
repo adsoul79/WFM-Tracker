@@ -5,11 +5,7 @@ import KPICard from '../components/KPICard';
 import EmployeeCard from '../components/EmployeeCard';
 import LeaveTimeline from '../components/LeaveTimeline';
 import LeaveHistoryDialog from '../components/LeaveHistoryDialog';
-import AI_WorkforceVelocity from '../components/AI_WorkforceVelocity';
-import AI_CoverageEquilibrium from '../components/AI_CoverageEquilibrium';
-import AI_RetentionSignal from '../components/AI_RetentionSignal';
-import AI_AnomalyNeuralLink from '../components/AI_AnomalyNeuralLink';
-import AI_EfficiencyFrontier from '../components/AI_EfficiencyFrontier';
+import AdvancedAIVisionSuite from '../components/AdvancedAIVisionSuite';
 import { useAppContext } from '../context/AppContext';
 import { useAIEngine } from '../hooks/useAIEngine';
 import dayjs from 'dayjs';
@@ -325,64 +321,8 @@ const Dashboard = () => {
                         </Box>
                     </Box>
 
-                    {/* Advanced AI Vision Suite Row */}
-                    <Typography variant="h6" sx={{ mb: 2, fontWeight: 800, color: '#1E293B', display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <DataObject sx={{ color: '#4F46E5' }} /> Advanced AI <span style={{ color: '#4F46E5' }}>Vision Suite</span>
-                    </Typography>
-                    <Box sx={{
-                        display: 'grid',
-                        gridTemplateColumns: {
-                            xs: '1fr',
-                            sm: 'repeat(2, 1fr)',
-                            md: 'repeat(5, 1fr)'
-                        },
-                        gap: 2.5,
-                        mb: 4,
-                        p: 0.5, // Added padding to contain effects
-                        overflow: 'hidden', // Ensure nothing bleeds out
-                        '& > *': { height: '100%' }
-                    }}>
-                        <AI_WorkforceVelocity />
-                        <AI_CoverageEquilibrium />
-                        <AI_RetentionSignal />
-                        <AI_EfficiencyFrontier />
-                        <AI_AnomalyNeuralLink />
-                    </Box>
-
-                    {/* AI Risk Intelligence Brief */}
-                    <Paper sx={{ p: 2.5, mb: 4, borderRadius: '16px', border: '1px solid #F1F5F9', bgcolor: '#F8FAFC', position: 'relative', overflow: 'hidden' }}>
-                        <Box sx={{ position: 'absolute', top: 0, right: 0, width: '150px', height: '100%', bgcolor: riskColors[monteCarlo.riskLevel.toLowerCase()], opacity: 0.03, clipPath: 'polygon(20% 0%, 100% 0%, 100% 100%, 0% 100%)' }} />
-
-                        <Grid container spacing={3} alignItems="center">
-                            <Grid item xs={12} sm={4}>
-                                <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B', display: 'block', mb: 0.5 }}>GLOBAL RISK SCORE (AWRS)</Typography>
-                                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-                                    <Typography variant="h3" sx={{ fontWeight: 900, color: riskColors[monteCarlo.riskLevel.toLowerCase()] }}>
-                                        {(awrs * 100).toFixed(1)}%
-                                    </Typography>
-                                    <Chip
-                                        label={monteCarlo.riskLevel}
-                                        size="small"
-                                        sx={{ bgcolor: riskColors[monteCarlo.riskLevel.toLowerCase()], color: '#FFF', fontWeight: 900, height: 20, fontSize: '0.65rem' }}
-                                    />
-                                </Box>
-                            </Grid>
-                            <Grid item xs={12} sm={8}>
-                                <Box sx={{ display: 'flex', gap: 4 }}>
-                                    <Box>
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#94A3B8', display: 'block' }}>SIMULATION CONFIDENCE</Typography>
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>High-Fidelity (1k Iterations)</Typography>
-                                    </Box>
-                                    <Box>
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#94A3B8', display: 'block' }}>DISRUPTION PROBABILITY</Typography>
-                                        <Typography variant="subtitle1" sx={{ fontWeight: 800, color: monteCarlo.probDisruption > 30 ? riskColors.critical : '#1E293B' }}>
-                                            {monteCarlo.probDisruption.toFixed(1)}%
-                                        </Typography>
-                                    </Box>
-                                </Box>
-                            </Grid>
-                        </Grid>
-                    </Paper>
+                    {/* Next-Gen Enterprise AI Suite */}
+                    <AdvancedAIVisionSuite awrs={awrs} monteCarlo={monteCarlo} employees={employees} leaveRecords={leaveRecords} />
 
                     {/* Timeline Section */}
                     <Box sx={{ mb: 4 }}>
